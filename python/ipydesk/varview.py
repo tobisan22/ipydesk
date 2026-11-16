@@ -653,6 +653,103 @@ def resolve(expr: str, shell=None) -> tuple[Any, str]:
     return eval(expr, g, loc if loc is not None else g), scope
 
 
+# ---- ホバー（エディタで変数名にカーソルを合わせたとき） ---------------------------
+
+HOVER_ROWS = 8  # ホバーに出す行数の上限
+HOVER_COLS = 6  # ホバーに出す列数の上限
+HOVER_KIDS = 12  # ホバーに出す要素（dict のキー・属性）の数の上限
+HOVER_TEXT = 1000  # ホバーに出す文字列の上限
+_TRUSTED_MODS = ("numpy", "pandas", "xarray", "builtins")  # 属性を読んでも副作用が無いとみなす型
+
+
+class Unevaluated(Exception):
+    """読むと利用者のコードが走る属性（property・__getattr__）。評価しない"""
+
+
+def _getattr_safe(v: Any, name: str) -> Any:
+    """v.name を読む。利用者のクラスの property・__getattr__ は呼ばない"""
+    import functools
+    import inspect
+
+    if inspect.ismodule(v) or _mod(v) in _TRUSTED_MODS:
+        return getattr(v, name)
+    try:
+        static = inspect.getattr_static(v, name)
+    except AttributeError:
+        if hasattr(type(v), "__getattr__"):
+            raise Unevaluated("__getattr__ で作られる属性のため、評価していません") from None
+        raise
+    if isinstance(static, (property, functools.cached_property)):
+        raise Unevaluated("プロパティのため、評価していません")
+    return getattr(v, name)
+
+
+def resolve_name(expr: str, shell=None) -> tuple[Any, str]:
+    """名前（a または a.b.c の形だけ）を今の名前空間で読む。eval は使わない"""
+    import keyword
+
+    g, loc, scope = namespace(shell)
+    parts = [p.strip() for p in expr.split(".")]
+    if not parts or not all(p.isidentifier() and not keyword.iskeyword(p) for p in parts):
+        raise ValueError(f"名前ではありません: {expr}")
+    head = parts[0]
+    if loc is not None and head in loc:
+        v = loc[head]
+    elif head in g:
+        v = g[head]
+    else:
+        raise NameError(f"変数 {head} はありません（{scope}）")
+    for p in parts[1:]:
+        v = _getattr_safe(v, p)
+    return v, scope
+
+
+def hover(v: Any) -> dict:
+    """ホバーに出す要約。表で開ける値は左上の一部、dict・オブジェクトは要素を 1 段だけ"""
+    value, size, cls = workspace._safe_describe(v)
+    out: dict[str, Any] = {"value": value, "size": size, "cls": cls}
+    if isinstance(v, str):
+        out["text"] = v[:HOVER_TEXT]
+        out["textMore"] = max(0, len(v) - HOVER_TEXT)
+        return out
+    if workspace._safe_openable(v):
+        inf = info(v)
+        b = block(v, 0, HOVER_ROWS, 0, HOVER_COLS)
+        nd = _Nd(_arr(v)) if inf["kind"] == "ndarray" else None
+        out.update(
+            open=True,
+            kind=inf["kind"],
+            block=b,
+            rows=nd.rows if nd else inf["rows"],
+            cols=nd.cols if nd else inf["cols"],
+            pages=inf.get("pages") or [],
+        )
+        return out
+    try:
+        kids = workspace.children(v)
+    except Exception:
+        kids = None
+    if kids:
+        items, more = kids
+        out["more"] = more + max(0, len(items) - HOVER_KIDS)
+        out["kids"] = []
+        for name, x in items[:HOVER_KIDS]:
+            kv, ks, kc = workspace._safe_describe(x)
+            out["kids"].append({"name": str(name), "value": kv, "size": ks, "cls": kc})
+    return out
+
+
+def _handle_hover(req: dict, shell=None) -> dict:
+    rid = req.get("id")
+    try:
+        v, scope = resolve_name(str(req.get("expr", "")), shell)
+    except Unevaluated as e:
+        return {"id": rid, "ok": True, "hover": {"note": str(e)}}
+    if not workspace.is_visible("x", v):  # モジュール・関数・クラスは出さない（エディタの説明に任せる）
+        return {"id": rid, "ok": True, "hover": None}
+    return {"id": rid, "ok": True, "scope": scope, "hover": hover(v)}
+
+
 BUSY_MESSAGE = "実行中のため表示できません（止まるか、実行が終わると表示します）"
 
 
@@ -677,9 +774,11 @@ def handle(req: dict, shell=None) -> dict:
 def _handle(req: dict, shell=None) -> dict:
     rid = req.get("id")
     try:
+        op = req.get("op", "block")
+        if op == "hover":
+            return _handle_hover(req, shell)
         v, scope = resolve(str(req.get("expr", "")), shell)
         res: dict[str, Any] = {"id": rid, "ok": True, "scope": scope, "info": info(v)}
-        op = req.get("op", "block")
         page = req.get("page")
         view = req.get("view")
         if op == "copy":

@@ -90,5 +90,5 @@ y.max()
 
 ## 制約
 
-- 停止中のマウスホバーでの変数表示には未対応です（Workspace ビューか `ipdb>` で確認します）
+- 停止中のホバーで読めるのは名前（`x`・`sim.state.pos`）だけです。`a[0]` や `f(x)` のような式は Variable Editor か `ipdb>` で確認します（[ホバー](variables.md#停止中のホバー)）
 - 標準ライブラリ・IPython・matplotlib の内部には F11 でも入りません

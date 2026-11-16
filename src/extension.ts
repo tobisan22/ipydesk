@@ -37,6 +37,7 @@ import { WORKSPACE_NAME, WorkspaceViewProvider, WsData } from "./workspaceView";
 import { NotesViewProvider } from "./notesView";
 import { VariableEditor, VarLayout, VarMenuCmd, VarQuery } from "./variableEditor";
 import { FigureInfo, figureHtml } from "./figurePanel";
+import { HoverData, exprAt, hoverMarkdown } from "./hoverCore";
 import { registerRunFile } from "./runFile";
 import {
   PySource, SOURCE_LABEL, expandPath, dotVenvPython, isUvVenvCfg, isUvProject, planInstall,
@@ -54,6 +55,7 @@ const FIG_CLOSE_PREFIX = "py_figclose_";            // 拡張 → Python : 利�
 const VAR_REQ_PREFIX = "py_varreq_";                // 拡張 → Python : Variable Editor の問い合わせ
 const VAR_RES_PREFIX = "py_varres_";                // Python → 拡張 : その答え
 const VAR_TIMEOUT_MS = 5000;
+const HOVER_TIMEOUT_MS = 1500;                      // ホバーは待たせない。間に合わなければ出さない
 const VAR_LAYOUT_KEY = "ipydesk.varEditor.layout";   // workspaceState: 式 → 列幅・行の高さ・倍率
 const VAR_LAYOUT_MAX = 200;                         // 覚える式の数（古いものから消す）
 
@@ -2125,8 +2127,12 @@ export function activate(context: vscode.ExtensionContext) {
     // 引数: 式の文字列 / ワークスペースビューの右クリック（{ varExpr }）/ 無し（一覧から選ぶ）
     vscode.commands.registerCommand("ipydesk.openVariable", (arg?: unknown) => {
       if (typeof arg === "string") { return openVariable(arg); }
-      const x = (arg as { varExpr?: unknown } | undefined)?.varExpr;
-      if (typeof x === "string") { return openVariable(x); }
+      const o = arg as { varExpr?: unknown; sid?: unknown } | undefined;
+      if (typeof o?.varExpr === "string") {
+        // ホバーのリンクは、値を読んだセッション（sid）で開く
+        const s = typeof o.sid === "number" ? sessions.get(o.sid) : undefined;
+        return openVariable(o.varExpr, s ?? active());
+      }
       return pickVariable();
     }),
     // Variable Editor の列見出し・行見出しの右クリックメニュー（webview/context）
@@ -2136,6 +2142,34 @@ export function activate(context: vscode.ExtensionContext) {
         varEditors.find(v => v.panel.active)?.menu(cmd, ctx);
       })),
   );
+
+  // ---- ホバー: エディタで変数名にカーソルを合わせると中身を出す ----
+  // 既定は停止中だけ（停止しているフレームの変数）。ipydesk.variableHover が always なら、
+  // プロンプト待ちのときも出す（Base の変数）。実行中は Python が答えないので出ない。
+  // 読むのは名前（a / a.b.c）だけで、式は評価しない（関数呼び出しなどの副作用を避ける）
+  context.subscriptions.push(vscode.languages.registerHoverProvider({ language: "python" }, {
+    provideHover: async (doc, pos, token) => {
+      const mode = vscode.workspace.getConfiguration("ipydesk").get<string>("variableHover", "stopped");
+      if (mode === "off") { return undefined; }
+      const a = active();
+      const s = a?.stopped ? a : [...sessions.values()].find(x => x.stopped)
+        ?? (mode === "always" && a && canTake(a) ? a : undefined);
+      if (!s || !isAlive(s)) { return undefined; }
+      const hit = exprAt(doc.lineAt(pos.line).text, pos.character);
+      if (!hit) { return undefined; }
+      let res: { ok?: boolean; scope?: string; hover?: HoverData | null };
+      try {
+        res = await queryVar(s.id, { op: "hover", expr: hit.expr }, HOVER_TIMEOUT_MS);
+      } catch { return undefined; }
+      if (token.isCancellationRequested || !res?.ok || !res.hover) { return undefined; }
+      const openCmd = "command:ipydesk.openVariable?"
+        + encodeURIComponent(JSON.stringify([{ varExpr: hit.expr, sid: s.id }]));
+      const scope = sessions.size > 1 && res.scope ? `${res.scope} — ${s.name}` : res.scope;
+      const md = new vscode.MarkdownString(hoverMarkdown(hit.expr, res.hover, scope, openCmd), true);
+      md.isTrusted = { enabledCommands: ["ipydesk.openVariable"] };
+      return new vscode.Hover(md, new vscode.Range(pos.line, hit.start, pos.line, hit.end));
+    },
+  }));
 
   // ---- Open Desk: MATLAB 風の配置 ----
   //  ┌──────────┬────────────────┬───────────────┐
