@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-11-16
+
 ### Added
 
 - ブレークポイント・ステップで停止中に、エディタの変数名にカーソルを合わせると、その変数の中身をホバーに出すようにしました。配列・DataFrame・Series・list は表の左上（8 行 × 6 列まで）、dict・オブジェクトは要素の一覧、数値・文字列は値を出します。`sim.state.pos` のようなドットでつないだ名前も読めます。表で開ける値には［Variable Editor で開く］のリンクが付きます。
