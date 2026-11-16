@@ -382,3 +382,64 @@ def test_scattered_columns_copy_and_stats():
     view = {"row": 0, "cols": [1, 2], "fix": {}}
     assert varview.copy_text(r, 1, 2, 0, 9, None, view, cols=[0, 4, 8]) == "9.0\t13.0\t17.0"
     assert varview.copy_text(a, 0, 1, 0, 8, cols=[2, 99]) == "2.0", "範囲外の列は捨てる"
+
+
+# ---- ホバー（op hover） ----------------------------------------------------------
+
+
+def test_hover_array_and_dataframe(monkeypatch):
+    monkeypatch.setattr(core, "ns_ready", True)
+    sh = Shell({"a": np.arange(60.0).reshape(20, 3), "df": pd.DataFrame({"t": [0.0, 0.1], "s": ["x", "y"]})})
+    h = varview.handle({"id": "1", "op": "hover", "expr": "a"}, sh)["hover"]
+    assert h["open"] and (h["rows"], h["cols"]) == (20, 3)
+    assert len(h["block"]["cells"]) == varview.HOVER_ROWS and h["block"]["cells"][1] == ["3", "4", "5"]
+    h = varview.handle({"id": "2", "op": "hover", "expr": "df"}, sh)["hover"]
+    assert h["block"]["colLabels"] == ["t", "s"] and h["block"]["rowLabels"] == ["0", "1"]
+
+
+def test_hover_scalar_string_struct(monkeypatch):
+    monkeypatch.setattr(core, "ns_ready", True)
+
+    class P:
+        def __init__(self):
+            self.mass = 1.5
+            self.name = "abc"
+
+    sh = Shell({"x": 3.25, "s": "a\nb", "p": P(), "d": {i: i for i in range(100)}, "np": np, "f": len})
+    assert varview.handle({"id": "1", "op": "hover", "expr": "x"}, sh)["hover"]["value"] == "3.25"
+    assert varview.handle({"id": "2", "op": "hover", "expr": "s"}, sh)["hover"]["text"] == "a\nb"
+    h = varview.handle({"id": "3", "op": "hover", "expr": "p"}, sh)["hover"]
+    assert [k["name"] for k in h["kids"]] == ["mass", "name"]
+    assert varview.handle({"id": "4", "op": "hover", "expr": "p.mass"}, sh)["hover"]["value"] == "1.5"
+    h = varview.handle({"id": "5", "op": "hover", "expr": "d"}, sh)["hover"]
+    assert len(h["kids"]) == varview.HOVER_KIDS and h["more"] == 100 - varview.HOVER_KIDS
+    # モジュール・関数は出さない。モジュールの中の値は出す
+    assert varview.handle({"id": "6", "op": "hover", "expr": "np"}, sh)["hover"] is None
+    assert varview.handle({"id": "7", "op": "hover", "expr": "f"}, sh)["hover"] is None
+    assert varview.handle({"id": "8", "op": "hover", "expr": "np.pi"}, sh)["hover"]["value"].startswith("3.14")
+    # 無い名前・名前でない式はエラー（ホバーを出さない）。式は評価しない
+    assert not varview.handle({"id": "9", "op": "hover", "expr": "nope"}, sh)["ok"]
+    assert not varview.handle({"id": "10", "op": "hover", "expr": "f(x)"}, sh)["ok"]
+
+
+def test_hover_does_not_run_user_code(monkeypatch):
+    monkeypatch.setattr(core, "ns_ready", True)
+    called = []
+
+    class C:
+        @property
+        def heavy(self):
+            called.append("prop")
+            return 1
+
+    class G:
+        def __getattr__(self, name):
+            called.append(name)
+            return 1
+
+    sh = Shell({"c": C(), "g": G(), "a": np.zeros((2, 2))})
+    assert "note" in varview.handle({"id": "1", "op": "hover", "expr": "c.heavy"}, sh)["hover"]
+    assert "note" in varview.handle({"id": "2", "op": "hover", "expr": "g.anything"}, sh)["hover"]
+    assert called == []
+    # numpy / pandas の属性（shape・T など）は読む
+    assert varview.handle({"id": "3", "op": "hover", "expr": "a.T"}, sh)["hover"]["open"]

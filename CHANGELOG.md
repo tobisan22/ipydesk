@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- ブレークポイント・ステップで停止中に、エディタの変数名にカーソルを合わせると、その変数の中身をホバーに出すようにしました。配列・DataFrame・Series・list は表の左上（8 行 × 6 列まで）、dict・オブジェクトは要素の一覧、数値・文字列は値を出します。`sim.state.pos` のようなドットでつないだ名前も読めます。表で開ける値には［Variable Editor で開く］のリンクが付きます。
+- 設定 `ipydesk.variableHover` を追加しました（`stopped`: 停止中だけ〈既定〉／`always`: プロンプト待ちのときも／`off`: 出さない）。
+- ホバーで読むのは名前だけです。`f(x)` や `a[0]` のような式は評価せず、利用者のクラスのプロパティ・`__getattr__` も呼びません（カーソルを合わせただけでコードが走ることはありません）。
+
 ## [0.2.3] - 2026-11-11
 
 ### Added

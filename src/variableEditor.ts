@@ -22,7 +22,7 @@ import {
 import { SizeAxis } from "./sizeAxis";
 
 export interface VarQuery {
-  op: "block" | "copy" | "collabels" | "stats" | "cell";
+  op: "block" | "copy" | "collabels" | "stats" | "cell" | "hover";
   expr: string;
   r0?: number; r1?: number; c0?: number; c1?: number;
   r?: number; c?: number;
