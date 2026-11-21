@@ -3,6 +3,7 @@
  * vscode を import しない純粋な関数だけにして、Node だけでテストできるようにする。
  */
 import * as path from "path";
+import { l10n } from "./l10nCore";
 
 /** ipydesk_args.json の中身 */
 export interface ArgFile {
@@ -23,22 +24,22 @@ export function parse(text: string): ParseResult {
   try {
     raw = JSON.parse(text.replace(/^﻿/, ""));
   } catch (e) {
-    return { ok: false, error: `JSON の構文エラー: ${(e as Error).message}` };
+    return { ok: false, error: l10n.t("JSON syntax error: {0}", (e as Error).message) };
   }
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return { ok: false, error: "最上位がオブジェクトではありません" };
+    return { ok: false, error: l10n.t("The top level is not an object") };
   }
   const o = raw as Record<string, unknown>;
   const version = o.version === undefined ? 1 : o.version;
   if (typeof version !== "number" || !Number.isFinite(version)) {
-    return { ok: false, error: "version が数値ではありません" };
+    return { ok: false, error: l10n.t("version is not a number") };
   }
   if (version >= 2) {
-    return { ok: false, error: `version ${version} には対応していません` };
+    return { ok: false, error: l10n.t("version {0} is not supported", version) };
   }
   const sc = o.scripts;
   if (typeof sc !== "object" || sc === null || Array.isArray(sc)) {
-    return { ok: false, error: "scripts がオブジェクトではありません" };
+    return { ok: false, error: l10n.t("scripts is not an object") };
   }
   const scripts: Record<string, string[]> = {};
   for (const [k, v] of Object.entries(sc as Record<string, unknown>)) {

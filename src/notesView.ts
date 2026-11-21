@@ -84,7 +84,7 @@ export class NotesViewProvider implements vscode.WebviewViewProvider, vscode.Dis
     const names = new Set(notesLib.parseNotes(this.text).map(s => s.name));
     const add = notesLib.parseNotes(readText(this.defaults)).filter(s => s.name !== null && !names.has(s.name));
     if (add.length === 0) {
-      vscode.window.setStatusBarMessage("IPyDesk: デフォルトのメモはすべてあります", 3000);
+      vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: All default notes are already present"), 3000);
       return;
     }
     if (this.view) {
@@ -96,7 +96,8 @@ export class NotesViewProvider implements vscode.WebviewViewProvider, vscode.Dis
       await vscode.commands.executeCommand(`${NotesViewProvider.viewType}.focus`);
     }
     vscode.window.setStatusBarMessage(
-      `IPyDesk: デフォルトのメモを ${add.length} 件戻しました（${add.map(s => s.name).join("、")}）`, 4000);
+      vscode.l10n.t("IPyDesk: Restored {0} default notes ({1})", add.length,
+        add.map(s => s.name as string).reduce((x, y) => vscode.l10n.t("{0}, {1}", x, y))), 4000);
   }
 
   /** ファイルの末尾にセクションを足して保存する（webview が無いとき用） */
@@ -130,7 +131,7 @@ export class NotesViewProvider implements vscode.WebviewViewProvider, vscode.Dis
       if (m?.type === "copy" && typeof m.text === "string") {
         void vscode.env.clipboard.writeText(m.text).then(() =>
           vscode.window.setStatusBarMessage(
-            `IPyDesk: 「${m.name || "名前なし"}」をコピーしました`, 2500));
+            vscode.l10n.t("IPyDesk: Copied \"{0}\"", m.name || vscode.l10n.t("Untitled")), 2500));
       }
     });
     view.onDidDispose(() => { this.view = undefined; });
@@ -147,7 +148,7 @@ export class NotesViewProvider implements vscode.WebviewViewProvider, vscode.Dis
   async addSelection() {
     const ed = vscode.window.activeTextEditor;
     if (!ed) {
-      vscode.window.setStatusBarMessage("IPyDesk: 追記するエディタがありません", 3000);
+      vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: No editor to append from"), 3000);
       return;
     }
     const doc = ed.document;
@@ -200,7 +201,7 @@ export class NotesViewProvider implements vscode.WebviewViewProvider, vscode.Dis
       fs.writeFileSync(this.file, text, "utf8");
       this.written = text;
     } catch (e) {
-      vscode.window.showErrorMessage(`IPyDesk: メモを保存できませんでした — ${String(e)}`);
+      vscode.window.showErrorMessage(vscode.l10n.t("IPyDesk: Could not save notes — {0}", String(e)));
     }
   }
 
@@ -309,9 +310,27 @@ const notesLib = new Function(SECTION_JS + "return { parseNotes, serializeNotes,
 };
 const sectionKeys = notesLib.sectionKeys;
 
+/** HTML の属性・本文に埋める翻訳済みの文字列 */
+const a = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 function html(cspSource: string): string {
   const n = nonce();
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+  const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const L = {
+    saved: vscode.l10n.t("Saved"),
+    typing: vscode.l10n.t("Typing…"),
+    untitled: vscode.l10n.t("Untitled"),
+    drag: vscode.l10n.t("Drag to reorder (or move with Alt+↑ / Alt+↓)"),
+    fold: vscode.l10n.t("Collapse / Expand"),
+    rename: vscode.l10n.t("Click to rename"),
+    expand: vscode.l10n.t("Click to expand"),
+    copy: vscode.l10n.t("Copy the body (Shift+click to include the heading)"),
+    del: vscode.l10n.t("Delete section"),
+    delAgain: vscode.l10n.t("Click again to delete"),
+    memo: vscode.l10n.t("Notes…"),
+    section: vscode.l10n.t("Section {0}"),
+  };
+  return `<!DOCTYPE html><html lang="${a(vscode.env.language)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
@@ -360,17 +379,19 @@ function html(cspSource: string): string {
   .help { padding: 8px 12px; font-size: 11px; line-height: 1.6; color: var(--vscode-descriptionForeground); }
 </style></head><body>
 <div class="tb">
-  <button id="add" title="末尾に新しいセクションを追加">＋ セクション</button>
-  <button id="foldAll" title="すべて折りたたむ / すべて展開">⇕</button>
+  <button id="add" title="${a(vscode.l10n.t("Add a new section at the end"))}">${a(vscode.l10n.t("+ Section"))}</button>
+  <button id="foldAll" title="${a(vscode.l10n.t("Collapse all / Expand all"))}">⇕</button>
   <span id="st" class="st"></span>
 </div>
 <div id="secs"></div>
-<div class="help">自動で保存され、どのフォルダを開いても同じメモが出ます。<br>
-⋮⋮ をドラッグ（または Alt+↑ / Alt+↓）でセクションを並べ替えられます。<br>
-エディタで選択して右クリック →「IPyDesk: Add Selection to Notes」で、最後に書いたセクションへ追記できます。</div>
+<div class="help">${a(vscode.l10n.t("Saved automatically; the same notes appear whichever folder you open."))}<br>
+${a(vscode.l10n.t("Drag ⋮⋮ (or press Alt+↑ / Alt+↓) to reorder sections."))}<br>
+${a(vscode.l10n.t("Select text in the editor and right-click → \"IPyDesk: Add Selection to Notes\" to append it to the section you last wrote in."))}</div>
 <script nonce="${n}">
 ${SECTION_JS}
 const vscode = acquireVsCodeApi();
+const L = ${js(L)};
+const fmt = (s, ...v) => s.replace(/\\{(\\d+)\\}/g, (m, i) => (v[+i] !== undefined ? String(v[+i]) : m));
 const $ = id => document.getElementById(id);
 let secs = [{ name: null, body: "", folded: false }];
 let timer = null;
@@ -387,10 +408,10 @@ function sendFold() {
 function send() {
   if (timer) { clearTimeout(timer); timer = null; }
   vscode.postMessage({ type: "edit", text: serializeNotes(secs) });
-  $("st").textContent = "保存済み";
+  $("st").textContent = L.saved;
 }
 function edited(now) {
-  $("st").textContent = "入力中…";
+  $("st").textContent = L.typing;
   if (timer) { clearTimeout(timer); }
   timer = setTimeout(send, now ? 0 : 400);
 }
@@ -406,7 +427,7 @@ const preview = b => {
 // 名前の欄の幅を中身に合わせる（全角は 1em、半角は約 0.6em）
 const nameWidth = s => {
   let w = 0;
-  for (const c of String(s || "名前なし")) { w += c.charCodeAt(0) > 0xff ? 1 : 0.6; }
+  for (const c of String(s || L.untitled)) { w += c.charCodeAt(0) > 0xff ? 1 : 0.6; }
   return "calc(" + Math.max(3, w).toFixed(1) + "em + 12px)";
 };
 function fit(ta) { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight + 2) + "px"; }
@@ -422,15 +443,15 @@ function render() {
   secs.forEach((s, i) => {
     h += '<div class="sec' + (s.folded ? " folded" : "") + '" data-i="' + i + '">'
       + '<div class="hd">'
-      + '<span class="gr" draggable="true" title="ドラッグで並べ替え（Alt+↑ / Alt+↓ でも移動）">⋮⋮</span>'
-      + '<span class="tw" title="折りたたむ / 展開">' + (s.folded ? "▸" : "▾") + "</span>"
+      + '<span class="gr" draggable="true" title="' + esc(L.drag) + '">⋮⋮</span>'
+      + '<span class="tw" title="' + esc(L.fold) + '">' + (s.folded ? "▸" : "▾") + "</span>"
       + '<input class="nm" spellcheck="false" style="width:' + nameWidth(s.name) + '" value="' + esc(s.name ?? "")
-      + '" placeholder="名前なし" title="クリックして名前を変更">'
-      + '<span class="pv" title="クリックで展開">' + esc(preview(s.body)) + "</span>"
-      + '<button class="ic cp" title="本文をコピー（Shift+クリックで見出しも含める）">⧉</button>'
-      + '<button class="ic del" title="セクションを削除">✕</button>'
+      + '" placeholder="' + esc(L.untitled) + '" title="' + esc(L.rename) + '">'
+      + '<span class="pv" title="' + esc(L.expand) + '">' + esc(preview(s.body)) + "</span>"
+      + '<button class="ic cp" title="' + esc(L.copy) + '">⧉</button>'
+      + '<button class="ic del" title="' + esc(L.del) + '">✕</button>'
       + "</div>"
-      + '<textarea class="bd" spellcheck="false" placeholder="メモ…">' + esc(s.body) + "</textarea>"
+      + '<textarea class="bd" spellcheck="false" placeholder="' + esc(L.memo) + '">' + esc(s.body) + "</textarea>"
       + "</div>";
   });
   $("secs").innerHTML = h;
@@ -571,8 +592,8 @@ $("secs").addEventListener("click", e => {
   if (t.classList.contains("del")) {
     // 本文があるときは 2 回クリックで削除（webview では確認ダイアログを出せない）
     if (secs[i].body.trim() && !t.classList.contains("armed")) {
-      t.classList.add("armed"); t.textContent = "?"; t.title = "もう一度クリックで削除";
-      setTimeout(() => { t.classList.remove("armed"); t.textContent = "✕"; t.title = "セクションを削除"; }, 2500);
+      t.classList.add("armed"); t.textContent = "?"; t.title = L.delAgain;
+      setTimeout(() => { t.classList.remove("armed"); t.textContent = "✕"; t.title = L.del; }, 2500);
       return;
     }
     secs.splice(i, 1);
@@ -587,7 +608,7 @@ $("secs").addEventListener("dblclick", e => {
 $("add").addEventListener("click", () => {
   // 空の「名前なし」だけのときは、それを置き換える
   if (secs.length === 1 && secs[0].name === null && !secs[0].body) { secs = []; }
-  secs.push({ name: "セクション " + (secs.filter(s => s.name !== null).length + 1), body: "", folded: false });
+  secs.push({ name: fmt(L.section, secs.filter(s => s.name !== null).length + 1), body: "", folded: false });
   render();
   const nm = secEl(secs.length - 1).querySelector(".nm");
   nm.scrollIntoView({ block: "nearest" }); nm.focus(); nm.select();

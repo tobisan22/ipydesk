@@ -8,6 +8,7 @@
  *  - いちばん下を見ていれば、新しい履歴が増えても今の図が見える位置にとどまる
  *  - 履歴の更新は postMessage で行い、iframe（今の図）は作り直さない
  */
+import * as vscode from "vscode";
 
 /** py_figures.json（ipydesk.core.notify_figures）の形 */
 export interface FigureInfo {
@@ -37,9 +38,18 @@ function nonce(): string {
   return s;
 }
 
+/** HTML の属性・本文に埋める翻訳済みの文字列 */
+const a = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 export function figureHtml(base: string, num: number, cspSource: string): string {
   const n = nonce();
-  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+  const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  const L = {
+    count: vscode.l10n.t("{0} in history (scroll up)"),
+    copy: vscode.l10n.t("Copy this figure as an image"),
+    alt: vscode.l10n.t("Figure history #{0}"),
+  };
+  return `<!DOCTYPE html><html lang="${a(vscode.env.language)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; frame-src ${base}; img-src ${cspSource}; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
@@ -69,15 +79,17 @@ export function figureHtml(base: string, num: number, cspSource: string): string
 <div id="hist"></div>
 <div id="live">
   <div class="bar" id="livebar" hidden>
-    <span class="no">現在</span><span id="livetime"></span><span class="lab" id="livelab"></span>
+    <span class="no">${a(vscode.l10n.t("Current"))}</span><span id="livetime"></span><span class="lab" id="livelab"></span>
     <span class="sp"></span><span id="count"></span>
-    <button id="top" title="いちばん古い図へ">⤒</button>
-    <button id="clear" title="このタブの履歴を消す（今の図はそのまま）">履歴を消す</button>
+    <button id="top" title="${a(vscode.l10n.t("Go to the oldest figure"))}">⤒</button>
+    <button id="clear" title="${a(vscode.l10n.t("Clear this tab's history (the current figure stays)"))}">${a(vscode.l10n.t("Clear History"))}</button>
   </div>
   <iframe id="fig" src="${base}/${num}"></iframe>
 </div>
 <script nonce="${n}">
 const vscode = acquireVsCodeApi();
+const L = ${js(L)};
+const fmt = (s, ...v) => s.replace(/\\{(\\d+)\\}/g, (m, i) => (v[+i] !== undefined ? String(v[+i]) : m));
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
   c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -99,13 +111,13 @@ function show(items, current) {
   $("livetime").textContent = current ? current.time : "";
   $("livelab").textContent = current ? current.label : "";
   $("livelab").title = current ? current.label : "";
-  $("count").textContent = items.length ? "履歴 " + items.length + " 件（上へスクロール）" : "";
+  $("count").textContent = items.length ? fmt(L.count, items.length) : "";
   let h = "";
   items.forEach((it, i) => {
     h += '<div class="entry"><div class="bar"><span class="no">#' + (i + 1) + '</span>'
       + '<span>' + esc(it.time) + '</span><span class="lab" title="' + esc(it.label) + '">' + esc(it.label) + '</span>'
-      + '<span class="sp"></span><button data-copy="' + esc(it.file) + '" title="この図を画像としてコピー">📋</button></div>'
-      + '<img src="' + esc(it.src) + '" width="' + it.w + '" height="' + it.h + '" alt="Figure 履歴 #' + (i + 1) + '"></div>';
+      + '<span class="sp"></span><button data-copy="' + esc(it.file) + '" title="' + esc(L.copy) + '">📋</button></div>'
+      + '<img src="' + esc(it.src) + '" width="' + it.w + '" height="' + it.h + '" alt="' + esc(fmt(L.alt, i + 1)) + '"></div>';
   });
   $("hist").innerHTML = h;
   // 今の図が見えていたら、履歴が増えても今の図が見える位置に置く（画像は大きさを先に決めてあるので即座に確定する）

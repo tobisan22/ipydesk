@@ -13,6 +13,7 @@
   "categories": ["Debuggers", "Visualization"],
   "activationEvents": ["onLanguage:python"],
   "main": "./out/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "viewsContainers": {
       "activitybar": [
@@ -21,51 +22,51 @@
     },
     "views": {
       "ipydesk": [
-        { "type": "webview", "id": "ipydesk.workspace", "name": "Workspace" },
-        { "type": "webview", "id": "ipydesk.notes", "name": "Notes" }
+        { "type": "webview", "id": "ipydesk.workspace", "name": "%view.workspace.name%" },
+        { "type": "webview", "id": "ipydesk.notes", "name": "%view.notes.name%" }
       ]
     },
     "commands": [
-      { "command": "ipydesk.run",      "title": "IPyDesk: Run with Breakpoints", "icon": "$(debug-start)" },
-      { "command": "ipydesk.runInNewSession", "title": "IPyDesk: Run in New Session", "icon": "$(debug-alt)" },
-      { "command": "ipydesk.runWithArgs", "title": "IPyDesk: Run with Arguments…", "icon": "$(debug-start)" },
-      { "command": "ipydesk.setArgs",     "title": "IPyDesk: Set Arguments…",      "icon": "$(symbol-parameter)" },
-      { "command": "ipydesk.openArgsFile", "title": "IPyDesk: Open Arguments File", "icon": "$(json)" },
-      { "command": "ipydesk.runStopOnError",  "title": "IPyDesk: Run (Stop on Error)" },
-      { "command": "ipydesk.runWithoutBreakpoints", "title": "IPyDesk: Run Without Breakpoints" },
-      { "command": "ipydesk.toggleAllBreakpoints",  "title": "IPyDesk: Toggle All Breakpoints" },
-      { "command": "ipydesk.showBreakpoints",       "title": "IPyDesk: Show Breakpoints" },
-      { "command": "ipydesk.debugLastError",  "title": "IPyDesk: Debug Last Error", "icon": "$(bug)" },
-      { "command": "ipydesk.selectSession",   "title": "IPyDesk: Select Session" },
-      { "command": "ipydesk.runCell",           "title": "IPyDesk: Run Cell (# %%)" },
-      { "command": "ipydesk.runCellAndAdvance", "title": "IPyDesk: Run Cell and Advance" },
-      { "command": "ipydesk.runSelection",      "title": "IPyDesk: Run Selection / Line" },
-      { "command": "ipydesk.useCellKeys",       "title": "IPyDesk: Use IPyDesk Cell Keys (fix Ctrl+Enter conflict)" },
-      { "command": "ipydesk.continue", "title": "IPyDesk: Continue",             "icon": "$(debug-continue)" },
-      { "command": "ipydesk.stepOver", "title": "IPyDesk: Step Over",            "icon": "$(debug-step-over)" },
-      { "command": "ipydesk.stepInto", "title": "IPyDesk: Step Into",            "icon": "$(debug-step-into)" },
-      { "command": "ipydesk.stepOut",  "title": "IPyDesk: Step Out",             "icon": "$(debug-step-out)" },
-      { "command": "ipydesk.stop",     "title": "IPyDesk: Quit Debugger (q)", "icon": "$(debug-stop)" },
-      { "command": "ipydesk.newSession", "title": "IPyDesk: New Session",      "icon": "$(add)" },
-      { "command": "ipydesk.openFigures", "title": "IPyDesk: Open Figures", "icon": "$(graph)" },
-      { "command": "ipydesk.copyFigure", "title": "IPyDesk: Copy Figure Image", "icon": "$(copy)" },
-      { "command": "ipydesk.openVariable", "title": "IPyDesk: Open Variable…", "icon": "$(table)" },
-      { "command": "ipydesk.openDesk", "title": "IPyDesk: Open Desk", "icon": "$(layout)" },
-      { "command": "ipydesk.openNotesFile", "title": "IPyDesk: Open Notes File", "icon": "$(go-to-file)" },
-      { "command": "ipydesk.addToNotes", "title": "IPyDesk: Add Selection to Notes", "icon": "$(note)" },
-      { "command": "ipydesk.restoreDefaultNotes", "title": "IPyDesk: Restore Default Notes", "icon": "$(history)" },
-      { "command": "ipydesk.runFileInTerminal", "title": "IPyDesk: Run File in Terminal", "icon": "$(play)" },
-      { "command": "ipydesk.runFileExternally", "title": "IPyDesk: Run File (Like Double-Click)", "icon": "$(link-external)" },
-      { "command": "ipydesk.varEditor.colAutoFit",  "title": "列幅を自動調整" },
-      { "command": "ipydesk.varEditor.colReset",    "title": "列幅を既定に戻す" },
-      { "command": "ipydesk.varEditor.colResetAll", "title": "すべての列幅を既定に戻す" },
-      { "command": "ipydesk.varEditor.rowAutoFit",  "title": "行の高さを自動調整" },
-      { "command": "ipydesk.varEditor.rowReset",    "title": "行の高さを既定に戻す" },
-      { "command": "ipydesk.varEditor.rowResetAll", "title": "すべての行の高さを既定に戻す" },
-      { "command": "ipydesk.varEditor.freezeCols",  "title": "ここまでの列を固定" },
-      { "command": "ipydesk.varEditor.freezeRows",  "title": "ここまでの行を固定" },
-      { "command": "ipydesk.varEditor.unfreeze",    "title": "ウィンドウ枠の固定を解除" },
-      { "command": "ipydesk.varEditor.copyViewExpr", "title": "式をコピー" }
+      { "command": "ipydesk.run",      "title": "%command.run.title%", "icon": "$(debug-start)" },
+      { "command": "ipydesk.runInNewSession", "title": "%command.runInNewSession.title%", "icon": "$(debug-alt)" },
+      { "command": "ipydesk.runWithArgs", "title": "%command.runWithArgs.title%", "icon": "$(debug-start)" },
+      { "command": "ipydesk.setArgs",     "title": "%command.setArgs.title%",      "icon": "$(symbol-parameter)" },
+      { "command": "ipydesk.openArgsFile", "title": "%command.openArgsFile.title%", "icon": "$(json)" },
+      { "command": "ipydesk.runStopOnError",  "title": "%command.runStopOnError.title%" },
+      { "command": "ipydesk.runWithoutBreakpoints", "title": "%command.runWithoutBreakpoints.title%" },
+      { "command": "ipydesk.toggleAllBreakpoints",  "title": "%command.toggleAllBreakpoints.title%" },
+      { "command": "ipydesk.showBreakpoints",       "title": "%command.showBreakpoints.title%" },
+      { "command": "ipydesk.debugLastError",  "title": "%command.debugLastError.title%", "icon": "$(bug)" },
+      { "command": "ipydesk.selectSession",   "title": "%command.selectSession.title%" },
+      { "command": "ipydesk.runCell",           "title": "%command.runCell.title%" },
+      { "command": "ipydesk.runCellAndAdvance", "title": "%command.runCellAndAdvance.title%" },
+      { "command": "ipydesk.runSelection",      "title": "%command.runSelection.title%" },
+      { "command": "ipydesk.useCellKeys",       "title": "%command.useCellKeys.title%" },
+      { "command": "ipydesk.continue", "title": "%command.continue.title%",             "icon": "$(debug-continue)" },
+      { "command": "ipydesk.stepOver", "title": "%command.stepOver.title%",            "icon": "$(debug-step-over)" },
+      { "command": "ipydesk.stepInto", "title": "%command.stepInto.title%",            "icon": "$(debug-step-into)" },
+      { "command": "ipydesk.stepOut",  "title": "%command.stepOut.title%",             "icon": "$(debug-step-out)" },
+      { "command": "ipydesk.stop",     "title": "%command.stop.title%", "icon": "$(debug-stop)" },
+      { "command": "ipydesk.newSession", "title": "%command.newSession.title%",      "icon": "$(add)" },
+      { "command": "ipydesk.openFigures", "title": "%command.openFigures.title%", "icon": "$(graph)" },
+      { "command": "ipydesk.copyFigure", "title": "%command.copyFigure.title%", "icon": "$(copy)" },
+      { "command": "ipydesk.openVariable", "title": "%command.openVariable.title%", "icon": "$(table)" },
+      { "command": "ipydesk.openDesk", "title": "%command.openDesk.title%", "icon": "$(layout)" },
+      { "command": "ipydesk.openNotesFile", "title": "%command.openNotesFile.title%", "icon": "$(go-to-file)" },
+      { "command": "ipydesk.addToNotes", "title": "%command.addToNotes.title%", "icon": "$(note)" },
+      { "command": "ipydesk.restoreDefaultNotes", "title": "%command.restoreDefaultNotes.title%", "icon": "$(history)" },
+      { "command": "ipydesk.runFileInTerminal", "title": "%command.runFileInTerminal.title%", "icon": "$(play)" },
+      { "command": "ipydesk.runFileExternally", "title": "%command.runFileExternally.title%", "icon": "$(link-external)" },
+      { "command": "ipydesk.varEditor.colAutoFit",  "title": "%command.varEditor.colAutoFit.title%" },
+      { "command": "ipydesk.varEditor.colReset",    "title": "%command.varEditor.colReset.title%" },
+      { "command": "ipydesk.varEditor.colResetAll", "title": "%command.varEditor.colResetAll.title%" },
+      { "command": "ipydesk.varEditor.rowAutoFit",  "title": "%command.varEditor.rowAutoFit.title%" },
+      { "command": "ipydesk.varEditor.rowReset",    "title": "%command.varEditor.rowReset.title%" },
+      { "command": "ipydesk.varEditor.rowResetAll", "title": "%command.varEditor.rowResetAll.title%" },
+      { "command": "ipydesk.varEditor.freezeCols",  "title": "%command.varEditor.freezeCols.title%" },
+      { "command": "ipydesk.varEditor.freezeRows",  "title": "%command.varEditor.freezeRows.title%" },
+      { "command": "ipydesk.varEditor.unfreeze",    "title": "%command.varEditor.unfreeze.title%" },
+      { "command": "ipydesk.varEditor.copyViewExpr", "title": "%command.varEditor.copyViewExpr.title%" }
     ],
     "jsonValidation": [
       { "fileMatch": "**/.vscode/ipydesk_args.json", "url": "./resources/ipydesk_args.schema.json" }
@@ -154,113 +155,113 @@
       ]
     },
     "configuration": {
-      "title": "IPyDesk",
+      "title": "%configuration.title%",
       "properties": {
         "ipydesk.pythonPath": {
           "type": "string",
           "default": "python",
-          "markdownDescription": "IPython セッションを起動する Python 実行ファイル。**未設定なら** Python 拡張で選択中の環境（VS Code 右下）→ ワークスペース直下の `.venv` → PATH 上の `python` の順に使います。`${workspaceFolder}` が使え、相対パスはワークスペース基準です（例: `${workspaceFolder}/.venv/Scripts/python.exe`）"
+          "markdownDescription": "%config.pythonPath.markdownDescription%"
         },
         "ipydesk.uvPath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "uv の実行ファイル。依存パッケージ（ipython など）を pip の無い uv の環境に入れるときに使います。空なら PATH 上の `uv` → `~/.local/bin` → `~/.cargo/bin` の順に探します"
+          "markdownDescription": "%config.uvPath.markdownDescription%"
         },
         "ipydesk.webaggPort": {
         "type": "number",
         "default": 8988,
-        "description": "matplotlib webagg バックエンドのポート（IPYDESK_PORT と一致させる）"
+        "description": "%config.webaggPort.description%"
         },
         "ipydesk.useBundledPython": {
           "type": "boolean",
           "default": true,
-          "description": "拡張に同梱した ipydesk を PYTHONPATH 経由で使う（pip install 不要）。ipydesk/ を編集して開発する場合は false にする — true のままだと同梱版が pip install -e を隠してしまう"
+          "description": "%config.useBundledPython.description%"
         },
         "ipydesk.figureDisplay": {
           "type": "string",
           "enum": ["tab", "manual", "window", "none"],
           "enumDescriptions": [
-            "VS Code のタブに出す。figure ごとに 1 タブ、作られたら自動で開く",
-            "VS Code のタブに出すが自動では開かない。📈 IPyDesk: Open Figures で開く",
-            "OS の別ウィンドウに出す（matplotlib の Qt / Tk バックエンド）。タブ・📋 コピー・保存ダイアログは使えない",
-            "図を表示しない。webagg サーバーを起動せずポートも使わない（Agg バックエンド）。plt.show() は何もせず、savefig は使える"
+            "%config.figureDisplay.enumDescriptions.tab%",
+            "%config.figureDisplay.enumDescriptions.manual%",
+            "%config.figureDisplay.enumDescriptions.window%",
+            "%config.figureDisplay.enumDescriptions.none%"
           ],
           "default": "tab",
-          "description": "matplotlib の figure をどこに表示するか。変更したら Ctrl+Shift+F5 でセッションを作り直す"
+          "description": "%config.figureDisplay.description%"
         },
         "ipydesk.windowBackend": {
           "type": "string",
           "enum": ["auto", "qt", "tk"],
           "enumDescriptions": [
-            "PyQt / PySide があれば Qt、無ければ Tk",
-            "Qt（PyQt5 / PyQt6 / PySide2 / PySide6 のいずれかが必要）",
-            "Tk（標準の tkinter）"
+            "%config.windowBackend.enumDescriptions.auto%",
+            "%config.windowBackend.enumDescriptions.qt%",
+            "%config.windowBackend.enumDescriptions.tk%"
           ],
           "default": "auto",
-          "description": "ipydesk.figureDisplay が window のときに使う matplotlib バックエンド"
+          "description": "%config.windowBackend.description%"
         },
         "ipydesk.figureHistory": {
           "type": "number",
           "default": 20,
           "minimum": 0,
-          "description": "同じ figure を描き直したとき、前の図を Figure タブの上側に残す枚数（figure ごと）。0 で残さない。変更は新しいセッションから有効"
+          "description": "%config.figureHistory.description%"
         },
         "ipydesk.variableHover": {
           "type": "string",
           "enum": ["stopped", "always", "off"],
           "enumDescriptions": [
-            "ブレークポイント・ステップで停止中だけ出す（止まっているフレームの変数）",
-            "停止中に加えて、プロンプト待ちのときも出す（Base の変数）。実行中は出ない",
-            "出さない"
+            "%config.variableHover.enumDescriptions.stopped%",
+            "%config.variableHover.enumDescriptions.always%",
+            "%config.variableHover.enumDescriptions.off%"
           ],
           "default": "stopped",
-          "description": "エディタで変数名にカーソルを合わせたとき、その変数の中身（配列・DataFrame は表の左上、dict・オブジェクトは要素）をホバーに出す"
+          "description": "%config.variableHover.description%"
         },
         "ipydesk.variableEditor.zoom": {
           "type": "number",
           "default": 100,
           "minimum": 50,
           "maximum": 200,
-          "description": "Variable Editor の表示倍率の既定値（%、50〜200）。表ごとに Ctrl+ホイールで変えた倍率は、その式について覚えます"
+          "description": "%config.variableEditor.zoom.description%"
         },
         "ipydesk.maxOutputChars": {
           "type": "number",
           "default": 200000,
           "minimum": 0,
-          "description": "IPyDesk のコンソールで変数名を打ったときなどの表示（Out[n]・停止中の式の表示・p / pp）の上限文字数。超えた分は打ち切ってお知らせします。巨大な表示で VS Code のターミナルが固まる・落ちるのを防ぎます。0 で無制限。変更は新しいセッションから有効"
+          "description": "%config.maxOutputChars.description%"
         },
         "ipydesk.breakpointMode": {
           "type": "string",
           "enum": ["inject", "trace"],
           "enumDescriptions": [
-            "赤丸の行に「止まるための呼び出し」を埋め込んで実行する。止まるまで速度が落ちない（試験的）",
-            "従来のトレース（sys.settrace）で止める。赤丸があると遅くなるが、実績のある方式（既定）"
+            "%config.breakpointMode.enumDescriptions.inject%",
+            "%config.breakpointMode.enumDescriptions.trace%"
           ],
           "default": "trace",
-          "description": "赤丸で止まる方式。変更は次の実行から有効"
+          "description": "%config.breakpointMode.description%"
         },
         "ipydesk.slowRunNotifySec": {
           "type": "number",
           "default": 5,
           "minimum": 0,
-          "description": "赤丸のトレースで実行して、これ以上の秒数がかかったときに、赤丸なしでの再実行などを案内する通知を出す。0 で通知しない"
+          "description": "%config.slowRunNotifySec.description%"
         },
         "ipydesk.showCellDecorations": {
           "type": "boolean",
           "default": true,
-          "description": "`# %%` の行に区切り線を引き、カーソルのあるセルを薄く強調する"
+          "description": "%config.showCellDecorations.description%"
         },
         "ipydesk.runFileExtraExtensions": {
           "type": "array",
           "items": { "type": "string" },
           "default": [],
-          "markdownDescription": "エクスプローラーの F5 / 右クリックで実行できるファイルに追加する拡張子（例: `[\".vbs\", \".py\"]`）。`.bat` `.cmd` `.exe` `.ps1` は常に対象。追加した拡張子は Windows の関連付けで起動する"
+          "markdownDescription": "%config.runFileExtraExtensions.markdownDescription%"
         },
         "ipydesk.autoOpenFigures": {
           "type": "boolean",
           "default": true,
-          "description": "（非推奨）ipydesk.figureDisplay に統合されました。false は figureDisplay: manual と同じ",
-          "markdownDeprecationMessage": "`#ipydesk.figureDisplay#` に統合されました。`false` は `manual` に相当します。"
+          "description": "%config.autoOpenFigures.description%",
+          "markdownDeprecationMessage": "%config.autoOpenFigures.markdownDeprecationMessage%"
         }
       }
     }

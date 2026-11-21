@@ -30,12 +30,12 @@ test("V-2 添字入力: 受け付ける書き方とエラー", () => {
   assert.deepEqual(parseViewIndex("M[:, -1, :]", sh), { row: 0, cols: [2], fix: { 1: 5000 } }, "式・負の番号");
   assert.deepEqual(parseViewIndex(":, :, :", sh), { row: 0, cols: [1, 2], fix: {} });
   assert.equal(typeof parseViewIndex("0:10, :, :", sh), "string");
-  assert.match(parseViewIndex("0:10, :, :", sh) as string, /整数と : だけ/);
-  assert.match(parseViewIndex("::2, :, :", sh) as string, /整数と : だけ/);
-  assert.match(parseViewIndex("..., 0", sh) as string, /整数と : だけ/);
-  assert.match(parseViewIndex(":, 0, 0", sh) as string, /2 つ以上/);
-  assert.match(parseViewIndex(":, :", sh) as string, /3 個/);
-  assert.match(parseViewIndex(":, 9999, :", sh) as string, /範囲外/);
+  assert.match(parseViewIndex("0:10, :, :", sh) as string, /Only integers and : are allowed/);
+  assert.match(parseViewIndex("::2, :, :", sh) as string, /Only integers and : are allowed/);
+  assert.match(parseViewIndex("..., 0", sh) as string, /Only integers and : are allowed/);
+  assert.match(parseViewIndex(":, 0, 0", sh) as string, /At least 2 :/);
+  assert.match(parseViewIndex(":, :", sh) as string, /Write 3 indices/);
+  assert.match(parseViewIndex(":, 9999, :", sh) as string, /out of range/);
   assert.equal(viewIndexText(3, { row: 0, cols: [2], fix: { 1: 500 } }), ":, 500, :");
   assert.equal(viewSig({ row: 2, cols: [0, 1], fix: {} }), "r2|c0,1");
 });

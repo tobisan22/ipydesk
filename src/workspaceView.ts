@@ -80,9 +80,32 @@ function nonce(): string {
   return s;
 }
 
+/** HTML の属性・本文に埋める翻訳済みの文字列 */
+const a = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** webview のスクリプトで使う文字列（{0} などはスクリプト側の fmt で埋める） */
+function clientStrings() {
+  return {
+    openTip: vscode.l10n.t("Double-click to open in Variable Editor"),
+    openIcon: vscode.l10n.t("Open in Variable Editor"),
+    resize: vscode.l10n.t("Drag to resize the column (double-click to reset)"),
+    noSession: vscode.l10n.t("No IPyDesk session."),
+    noSessionHint: vscode.l10n.t("Open a .py file and run it with F5 to see variables here."),
+    moreAll: vscode.l10n.t("… {0} more (showing up to {1})"),
+    moreAllFiltered: vscode.l10n.t("… {0} more (showing up to {1}; the filter applies only to shown variables)"),
+    noMatch: vscode.l10n.t("No matching variables"),
+    noVars: vscode.l10n.t("No variables"),
+    name: vscode.l10n.t("Name"), value: vscode.l10n.t("Value"), size: vscode.l10n.t("Size"), cls: vscode.l10n.t("Class"),
+    more: vscode.l10n.t("… {0} more"),
+    isNew: vscode.l10n.t("New"),
+    changed: vscode.l10n.t("Changed by the last run / step"),
+  };
+}
+
 function html(cspSource: string): string {
   const n = nonce();
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+  const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  return `<!DOCTYPE html><html lang="${a(vscode.env.language)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
@@ -127,11 +150,13 @@ function html(cspSource: string): string {
   body.resizing, body.resizing * { cursor: col-resize !important; user-select: none; }
   @media (max-width: 300px) { .c-size, .sz { display: none; } col.c-cls { width: 32%; } }
 </style></head><body>
-<div class="bar"><input id="filter" placeholder="フィルター（名前・クラス）" spellcheck="false"></div>
+<div class="bar"><input id="filter" placeholder="${a(vscode.l10n.t("Filter (name / class)"))}" spellcheck="false"></div>
 <div id="where" class="where"></div>
 <div id="list"></div>
 <script nonce="${n}">
 const vscode = acquireVsCodeApi();
+const L = ${js(clientStrings())};
+const fmt = (s, ...v) => s.replace(/\\{(\\d+)\\}/g, (m, i) => (v[+i] !== undefined ? String(v[+i]) : m));
 const saved = vscode.getState() || {};
 let data = null;
 let filter = saved.filter || "";
@@ -169,10 +194,10 @@ function row(v, kid, parent) {
   const mark = v.mark ? '<span class="badge ' + v.mark + '"></span>' : "";
   const expr = kid ? kidExpr(parent, v.name) : v.name;
   const tip = v.name + " = " + v.value + "\\n" + [v.size, v.cls].filter(Boolean).join("  ")
-    + (v.open ? "\\n\\nダブルクリックで Variable Editor を開く" : "");
+    + (v.open ? "\\n\\n" + L.openTip : "");
   const ctx = v.open ? ' data-vscode-context="' + esc(JSON.stringify(
     { webviewSection: "var", varExpr: expr, preventDefaultContextMenuItems: true })) + '"' : "";
-  const ic = v.open ? '<span class="op-ic" data-open="1" title="Variable Editor で開く">⊞</span>' : "";
+  const ic = v.open ? '<span class="op-ic" data-open="1" title="' + esc(L.openIcon) + '">⊞</span>' : "";
   return '<tr class="row' + (kid ? " kid" : "") + (v.open ? " op" : "") + (!kid && sel === v.name ? " sel" : "")
     + '" data-n="' + (kid ? "" : esc(v.name)) + '" data-x="' + (v.open ? esc(expr) : "")
     + '" title="' + esc(tip) + '"' + ctx + '>'
@@ -182,14 +207,14 @@ function row(v, kid, parent) {
     + '<td class="cls">' + esc(v.cls) + "</td></tr>";
 }
 
-const RZ = '<span class="rz" title="ドラッグで列幅を調整（ダブルクリックで既定に戻す）"></span>';
+const RZ = '<span class="rz" title="' + esc(L.resize) + '"></span>';
 
 function render() {
   const where = $("where");
   if (!data) {
     where.textContent = "";
-    $("list").innerHTML = '<div class="empty">IPyDesk のセッションがありません。<br>'
-      + '.py を開いて F5 で実行すると、ここに変数が表示されます。</div>';
+    $("list").innerHTML = '<div class="empty">' + esc(L.noSession) + "<br>"
+      + esc(L.noSessionHint) + "</div>";
     return;
   }
   where.className = "where" + (data.stopped ? " stopped" : "");
@@ -198,27 +223,26 @@ function render() {
   const vars = data.vars.filter(v => !f || (v.name + " " + v.cls).toLowerCase().includes(f));
   const more = (data.total || 0) - data.vars.length;
   const moreRow = more > 0
-    ? '<div class="more-all">… 他 ' + more.toLocaleString() + " 件（表示は " + data.vars.length.toLocaleString()
-      + " 件まで" + (f ? "。フィルターは表示中の変数だけに効きます" : "") + "）</div>"
+    ? '<div class="more-all">' + esc(fmt(f ? L.moreAllFiltered : L.moreAll, more.toLocaleString(), data.vars.length.toLocaleString())) + "</div>"
     : "";
   if (vars.length === 0) {
-    $("list").innerHTML = '<div class="empty">' + (data.vars.length ? "一致する変数はありません" : "変数はありません") + "</div>" + moreRow;
+    $("list").innerHTML = '<div class="empty">' + esc(data.vars.length ? L.noMatch : L.noVars) + "</div>" + moreRow;
     return;
   }
   let h = '<table><colgroup><col class="c-name"><col class="c-val"><col class="c-size"><col class="c-cls"></colgroup>'
-    + '<thead><tr><th>名前' + RZ + '</th><th>値' + RZ + '</th><th class="c-size">サイズ' + RZ
-    + '</th><th>クラス</th></tr></thead><tbody>';
+    + "<thead><tr><th>" + esc(L.name) + RZ + "</th><th>" + esc(L.value) + RZ + '</th><th class="c-size">' + esc(L.size) + RZ
+    + "</th><th>" + esc(L.cls) + "</th></tr></thead><tbody>";
   for (const v of vars) {
     h += row(v, false);
     if (v.kids && open.has(v.name)) {
       for (const k of v.kids) { h += row(k, true, v.name); }
-      if (v.more) { h += '<tr class="more"><td colspan="4">… 他 ' + v.more + " 件</td></tr>"; }
+      if (v.more) { h += '<tr class="more"><td colspan="4">' + esc(fmt(L.more, v.more)) + "</td></tr>"; }
     }
   }
   h += "</tbody></table>" + moreRow;
   if (vars.some(v => v.mark)) {
-    h += '<div class="legend"><span><span class="badge new"></span> 新規</span>'
-      + '<span><span class="badge chg"></span> 直前の実行・ステップで変更</span></div>';
+    h += '<div class="legend"><span><span class="badge new"></span> ' + esc(L.isNew) + "</span>"
+      + '<span><span class="badge chg"></span> ' + esc(L.changed) + "</span></div>";
   }
   $("list").innerHTML = h;
 }
