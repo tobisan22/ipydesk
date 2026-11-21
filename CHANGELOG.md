@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `IPyDesk: Run File in Terminal`（F5）で `.bat` などを実行したあと VS Code を再起動すると、起動直後にそのファイルが勝手にもう一度実行される問題を直しました。VS Code のターミナルの復元（`terminal.integrated.enablePersistentSessions`）が、ファイルを実行したときの起動方法のままターミナルを作り直していたためです。実行用のターミナルは復元の対象から外し、再起動後には残らないようにしました。
+
 ## [0.2.4] - 2026-11-16
 
 ### Added
