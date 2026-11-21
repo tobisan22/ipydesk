@@ -17,7 +17,7 @@
  */
 import * as vscode from "vscode";
 import {
-  defaultView, NdView, parseViewIndex, plotCode, selectionExpr, viewExpr, viewIndexText, viewSig,
+  defaultView, NdView, parseViewIndex, plotCode, selectionExpr, viewExpr, viewIndexText, viewSig, ViewIndexMsg,
 } from "./varCode";
 import { SizeAxis } from "./sizeAxis";
 
@@ -103,19 +103,19 @@ export class VariableEditor {
         try {
           const res = await this.host.query(this.sid,
             { op: "copy", expr: this.expr, ...m.sel, page: m.page, view: m.view ?? undefined });
-          if (!res?.ok) { throw new Error(res?.error ?? "取得できませんでした"); }
+          if (!res?.ok) { throw new Error(res?.error ?? vscode.l10n.t("Could not get the value")); }
           await vscode.env.clipboard.writeText(res.text);
-          vscode.window.setStatusBarMessage(`IPyDesk: ${m.label} をコピーしました`, 2000);
+          vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: Copied {0}", String(m.label)), 2000);
         } catch (e) {
           vscode.window.showErrorMessage(
-            `IPyDesk: コピーに失敗しました — ${e instanceof Error ? e.message : String(e)}`);
+            vscode.l10n.t("IPyDesk: Copy failed — {0}", e instanceof Error ? e.message : String(e)));
         }
         break;
       }
       case "clip":     // 統計の値をクリック
         if (typeof m.text === "string") {
           await vscode.env.clipboard.writeText(m.text);
-          vscode.window.setStatusBarMessage(`IPyDesk: ${m.label ?? m.text} をコピーしました`, 2000);
+          vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: Copied {0}", String(m.label ?? m.text)), 2000);
         }
         break;
       case "layout":
@@ -148,10 +148,58 @@ function nonce(): string {
 }
 
 const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+/** HTML の属性・本文に埋める翻訳済みの文字列 */
+const a = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** webview のスクリプトで使う文字列（{0} などはスクリプト側の fmt で埋める） */
+function clientStrings() {
+  return {
+    loading: vscode.l10n.t("Loading…"),
+    noValue: vscode.l10n.t("Could not get the value"),
+    needColAxis: vscode.l10n.t("At least one column axis is needed"),
+    roleRow: vscode.l10n.t("Row"), roleCol: vscode.l10n.t("Column"), roleFix: vscode.l10n.t("Fixed"),
+    axis: vscode.l10n.t("Axis {0}"),
+    axisRole: vscode.l10n.t("Role of this axis"),
+    stepDown: vscode.l10n.t("Index −1 (Alt+↑)"),
+    fixIndex: vscode.l10n.t("Index (negative counts from the end). Wheel for ±1"),
+    stepUp: vscode.l10n.t("Index +1 (Alt+↓)"),
+    swapTip: vscode.l10n.t("Swap the row axis and the (first) column axis"),
+    swap: vscode.l10n.t("⇄ Swap Rows/Cols"),
+    view: vscode.l10n.t("View:"),
+    viewExprTip: vscode.l10n.t("Click to type indices (such as :, 500, :). Right-click to copy the expression"),
+    viewShape: vscode.l10n.t("→ {0} rows × {1} columns"),
+    viewEditTip: vscode.l10n.t("Integers and : only. With two :, the first is rows and the second is columns; with three or more, the first is rows and the rest are expanded into columns. Enter to apply, Esc to cancel"),
+    pageTip: vscode.l10n.t("Dimension {0} (0–{1})"),
+    freezeColsTooWide: vscode.l10n.t("The columns to freeze do not fit on the screen"),
+    freezeRowsTooTall: vscode.l10n.t("The rows to freeze do not fit on the screen"),
+    selectAll: vscode.l10n.t("Select all (Ctrl+A)"),
+    copyExact: vscode.l10n.t("Click to copy the unrounded value"),
+    statsWait: vscode.l10n.t("Computing statistics…"),
+    statsLink: vscode.l10n.t("Compute statistics"),
+    statsBusy: vscode.l10n.t("Values cannot be read while running"),
+    statsBig: vscode.l10n.t("The selection is too large (statistics up to {0} cells)"),
+    statsErr: vscode.l10n.t("Could not compute statistics"),
+    numCols: vscode.l10n.t(" (numeric {0}/{1} columns)"),
+    ended: vscode.l10n.t("The session has ended"),
+    selection: vscode.l10n.t("Selection {0}"),
+    noSelection: vscode.l10n.t("No selection (plot / copy use everything)"),
+    inspHint: vscode.l10n.t("Select a cell to show its full value"),
+    chars: vscode.l10n.t("{0} characters"),
+    cut: vscode.l10n.t("Showing the first 100,000 characters only"),
+    viewExprLabel: vscode.l10n.t("the view expression"),
+    viewIndex: {
+      range: vscode.l10n.t("Index {1} on axis {0} is out of range (0–{2})"),
+      chars: vscode.l10n.t("Only integers and : are allowed ({0})"),
+      empty: vscode.l10n.t("empty"),
+      count: vscode.l10n.t("Write {0} indices (one per axis)"),
+      colons: vscode.l10n.t("At least 2 : are needed (rows and columns)"),
+    } as ViewIndexMsg,
+  };
+}
 
 export function html(cspSource: string, expr: string, layout: VarLayout = {}, defaultZoom = 100): string {
   const n = nonce();
-  return `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+  return `<!DOCTYPE html><html lang="${a(vscode.env.language)}"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
@@ -251,36 +299,36 @@ export function html(cspSource: string, expr: string, layout: VarLayout = {}, de
              color: var(--vscode-descriptionForeground); background: var(--vscode-editor-background); }
 </style></head><body>
 <div class="bar">
-  <div class="title"><span class="expr" id="expr"></span><span class="meta" id="meta">読み込み中…</span></div>
+  <div class="title"><span class="expr" id="expr"></span><span class="meta" id="meta">${a(vscode.l10n.t("Loading…"))}</span></div>
   <div class="pages" id="pages"></div>
   <div class="tools">
-    <button class="primary" data-plot="line" title="選択範囲を折れ線で描く（列ごとに 1 本）">📈 Plot</button>
-    <button data-plot="xy" title="左端の列を X、残りの列を Y にして描く。離れた列は、列見出しを Ctrl+クリックして選ぶ">X–Y</button>
-    <button data-plot="scatter" title="2 列を選んで、左の列を X・右の列を Y にした散布図">Scatter</button>
-    <button data-plot="hist" title="選択範囲のヒストグラム">Hist</button>
-    <button data-plot="image" title="選択範囲を画像（カラーマップ）として描く">Image</button>
-    <button id="split" title="Plot / X–Y で 2 列以上を描くとき、同じ軸に重ねずに列ごとに段を分ける（X 軸は共有。8 列まで）">Subplots</button>
+    <button class="primary" data-plot="line" title="${a(vscode.l10n.t("Plot the selection as lines (one per column)"))}">📈 Plot</button>
+    <button data-plot="xy" title="${a(vscode.l10n.t("Plot the leftmost column as X and the rest as Y. Ctrl+click column headers to pick separate columns"))}">X–Y</button>
+    <button data-plot="scatter" title="${a(vscode.l10n.t("Scatter plot of two selected columns: left as X, right as Y"))}">Scatter</button>
+    <button data-plot="hist" title="${a(vscode.l10n.t("Histogram of the selection"))}">Hist</button>
+    <button data-plot="image" title="${a(vscode.l10n.t("Plot the selection as an image (colormap)"))}">Image</button>
+    <button id="split" title="${a(vscode.l10n.t("When Plot / X–Y draws two or more columns, give each column its own row instead of overlaying them (shared X axis, up to 8 columns)"))}">Subplots</button>
     <span class="sep"></span>
-    <button id="copy" title="選択範囲をタブ区切りでコピー（Ctrl+C）。Excel にそのまま貼れます">Copy</button>
-    <button id="insp-btn" title="選んだセルの値を全文で表示する（インスペクタ）">Inspect</button>
-    <button id="heat" title="値の大きさで背景に色を付ける（ヒートマップ）。基準は表示中の範囲">Heat</button>
-    <select id="heat-scale" title="ヒートマップの基準" style="display:none">
-      <option value="all">基準: 表示中の全体</option><option value="col">基準: 列ごと</option>
+    <button id="copy" title="${a(vscode.l10n.t("Copy the selection as tab-separated text (Ctrl+C). Paste straight into Excel"))}">Copy</button>
+    <button id="insp-btn" title="${a(vscode.l10n.t("Show the full value of the selected cell (inspector)"))}">Inspect</button>
+    <button id="heat" title="${a(vscode.l10n.t("Color the background by value (heatmap), relative to the shown range"))}">Heat</button>
+    <select id="heat-scale" title="${a(vscode.l10n.t("Heatmap scale"))}" style="display:none">
+      <option value="all">${a(vscode.l10n.t("Scale: Whole View"))}</option><option value="col">${a(vscode.l10n.t("Scale: Per Column"))}</option>
     </select>
     <span class="sep"></span>
-    <select id="rh" title="行の高さ">
-      <option value="18">行: 詰める</option><option value="22">行: 標準</option><option value="28">行: 広く</option>
+    <select id="rh" title="${a(vscode.l10n.t("Row height"))}">
+      <option value="18">${a(vscode.l10n.t("Rows: Compact"))}</option><option value="22">${a(vscode.l10n.t("Rows: Normal"))}</option><option value="28">${a(vscode.l10n.t("Rows: Wide"))}</option>
     </select>
-    <span class="zoom" title="表示倍率（Ctrl+ホイール）。倍率の数字をクリックで 100%">
+    <span class="zoom" title="${a(vscode.l10n.t("Zoom (Ctrl+wheel). Click the percentage for 100%"))}">
       <button class="sm" id="zo">−</button><button class="sm" id="zl">100%</button><button class="sm" id="zi">+</button>
     </span>
-    <button id="reload" title="最新の値を読み直す">⟳</button>
+    <button id="reload" title="${a(vscode.l10n.t("Reload the latest values"))}">⟳</button>
   </div>
 </div>
 <div class="dimbar" id="dimbar"></div>
 <div id="grid" tabindex="0"><div id="spacer"></div><div id="layer"></div>
   <div class="overlay" id="overlay"></div></div>
-<div id="insp"><div id="insp-split" title="ドラッグで高さを変える"></div>
+<div id="insp"><div id="insp-split" title="${a(vscode.l10n.t("Drag to change the height"))}"></div>
   <div id="insp-head"></div><pre id="insp-body"></pre></div>
 <div class="foot" id="foot"></div>
 <div id="guide"></div>
@@ -289,6 +337,8 @@ const vscode = acquireVsCodeApi();
 const EXPR = ${js(expr)};
 const LAYOUT = ${js(layout)};
 const DEF_ZOOM = ${js(defaultZoom)};
+const MSG = ${js(clientStrings())};
+const fmt = (s, ...v) => s.replace(/\\{(\\d+)\\}/g, (m, i) => (v[+i] !== undefined ? String(v[+i]) : m));
 ${selectionExpr.toString()}
 ${plotCode.toString()}
 ${viewExpr.toString()}
@@ -449,7 +499,7 @@ function onResult(reqId, res) {
   if (p.kind === "cell") { onCell(p, res); return; }
   if (!res || !res.ok) {
     failed.set(p.key, p.gen);
-    lastError = (res && res.error) || "取得できませんでした";
+    lastError = (res && res.error) || MSG.noValue;
     if (!info) { showOverlay(esc(lastError)); }
     renderFoot();
     return;
@@ -506,7 +556,7 @@ function setInfo(r) {
 function initialView(shape) {
   const s = LAYOUT.view;
   if (s && JSON.stringify(s.shape) === JSON.stringify(shape)) {
-    const t = parseViewIndex(viewIndexText(shape.length, s), shape);
+    const t = parseViewIndex(viewIndexText(shape.length, s), shape, MSG.viewIndex);
     if (typeof t !== "string" && t.row === s.row) { return { row: s.row, cols: s.cols.slice(), fix: { ...s.fix } }; }
   }
   return defaultView(shape);
@@ -664,10 +714,10 @@ function setRole(k, role) {
     v.cols.push(k); sortN(v.cols);
   } else {
     if (was === "row") {
-      if (v.cols.length < 2) { return vmsg("列の軸が 1 つ以上必要です"); }
+      if (v.cols.length < 2) { return vmsg(MSG.needColAxis); }
       v.row = v.cols[0]; v.cols = v.cols.slice(1);
     } else {
-      if (v.cols.length < 2) { return vmsg("列の軸が 1 つ以上必要です"); }
+      if (v.cols.length < 2) { return vmsg(MSG.needColAxis); }
       v.cols = v.cols.filter(a => a !== k);
     }
     v.fix[k] = 0;
@@ -697,27 +747,27 @@ function renderDimbar() {
   if (!view || !raw) { el.classList.remove("on"); el.innerHTML = ""; return; }
   el.classList.add("on");
   const sh = raw.shape, dims = raw.dims || null;
-  const NAMES = { row: "行", col: "列", fix: "固定" };
+  const NAMES = { row: MSG.roleRow, col: MSG.roleCol, fix: MSG.roleFix };
   let h = "";
   for (let k = 0; k < sh.length; k++) {
     const role = view.row === k ? "row" : view.cols.includes(k) ? "col" : "fix";
-    h += '<span class="ax' + (role === "fix" && curFix === k ? " cur" : "") + '" data-ax="' + k + '">軸' + k
+    h += '<span class="ax' + (role === "fix" && curFix === k ? " cur" : "") + '" data-ax="' + k + '">' + esc(fmt(MSG.axis, k))
       + (dims && dims[k] ? " <b>" + esc(dims[k]) + "</b>" : "")
-      + ' <select data-role="' + k + '" title="この軸の役割">'
-      + ["row", "col", "fix"].map(r => '<option value="' + r + '"' + (r === role ? " selected" : "") + ">" + NAMES[r] + "</option>").join("")
+      + ' <select data-role="' + k + '" title="' + esc(MSG.axisRole) + '">'
+      + ["row", "col", "fix"].map(r => '<option value="' + r + '"' + (r === role ? " selected" : "") + ">" + esc(NAMES[r]) + "</option>").join("")
       + "</select>";
     if (role === "fix") {
-      h += ' <button class="sm" data-step="-1" data-k="' + k + '" title="番号を −1（Alt+↑）">◀</button>'
-        + '<input type="text" data-fix="' + k + '" value="' + view.fix[k] + '" title="番号（負の数は後ろから）。ホイールで ±1">'
-        + '<button class="sm" data-step="1" data-k="' + k + '" title="番号を +1（Alt+↓）">▶</button> /' + sh[k];
+      h += ' <button class="sm" data-step="-1" data-k="' + k + '" title="' + esc(MSG.stepDown) + '">◀</button>'
+        + '<input type="text" data-fix="' + k + '" value="' + view.fix[k] + '" title="' + esc(MSG.fixIndex) + '">'
+        + '<button class="sm" data-step="1" data-k="' + k + '" title="' + esc(MSG.stepUp) + '">▶</button> /' + sh[k];
     } else { h += " " + sh[k].toLocaleString(); }
     h += "</span>";
   }
   const ctx = esc(JSON.stringify({ webviewSection: "viewExpr", preventDefaultContextMenuItems: true }));
-  h += '<button id="swap" title="行の軸と（先頭の）列の軸を入れ替える">⇄ 行列入替</button>'
-    + '<span>表示: <span class="vexpr" id="vexpr" data-vscode-context="' + ctx
-    + '" title="クリックで添字（:, 500, : など）を入力。右クリックで式をコピー">' + esc(viewExpr(EXPR, info)) + "</span>"
-    + " → 行 " + info.rows.toLocaleString() + " × 列 " + info.cols.toLocaleString() + "</span>"
+  h += '<button id="swap" title="' + esc(MSG.swapTip) + '">' + esc(MSG.swap) + "</button>"
+    + "<span>" + esc(MSG.view) + ' <span class="vexpr" id="vexpr" data-vscode-context="' + ctx
+    + '" title="' + esc(MSG.viewExprTip) + '">' + esc(viewExpr(EXPR, info)) + "</span> "
+    + esc(fmt(MSG.viewShape, info.rows.toLocaleString(), info.cols.toLocaleString())) + "</span>"
     + '<span class="err" id="vmsg"></span>';
   el.innerHTML = h;
 }
@@ -727,7 +777,7 @@ function editViewExpr() {
   const inp = document.createElement("input");
   inp.id = "vedit";
   inp.value = viewIndexText(raw.shape.length, view);
-  inp.title = "整数と : だけ。: が 2 つなら前が行・後ろが列、3 つ以上なら先頭が行・残りを列に展開。Enter で確定、Esc で取り消し";
+  inp.title = MSG.viewEditTip;
   e.replaceWith(inp);
   inp.focus(); inp.select();
   let done = false;
@@ -735,7 +785,7 @@ function editViewExpr() {
     ev.stopPropagation();
     if (ev.key === "Escape") { done = true; renderDimbar(); grid.focus(); }
     if (ev.key !== "Enter") { return; }
-    const v = parseViewIndex(inp.value, raw.shape);
+    const v = parseViewIndex(inp.value, raw.shape, MSG.viewIndex);
     if (typeof v === "string") { vmsg(v); return; }   // エラー: 表示は変えない
     done = true;
     setView(v);
@@ -939,7 +989,7 @@ function renderPages() {
   let h = "[:, :";
   info.pages.forEach((n, k) => {
     h += ', <input type="number" min="0" max="' + (n - 1) + '" value="' + page[k]
-      + '" data-k="' + k + '" title="' + (k + 3) + ' 次元目（0〜' + (n - 1) + '）">';
+      + '" data-k="' + k + '" title="' + esc(fmt(MSG.pageTip, k + 3, n - 1)) + '">';
   });
   el.innerHTML = h + "]";
 }
@@ -1053,11 +1103,11 @@ function freezeAt(kind, n) {
   if (!info) { return; }
   if (kind === "col") {
     const fw = cols.pos(Math.min(n, info.cols)) * Z;
-    if (n > 0 && fw > (grid.clientWidth - RWp()) * 0.8) { lastError = "固定する列が画面に収まりません"; renderFoot(); return; }
+    if (n > 0 && fw > (grid.clientWidth - RWp()) * 0.8) { lastError = MSG.freezeColsTooWide; renderFoot(); return; }
     frozenC = n;
   } else {
     const fh = rows.pos(Math.min(n, info.rows)) * Z;
-    if (n > 0 && fh > (grid.clientHeight - HH()) * 0.8) { lastError = "固定する行が画面に収まりません"; renderFoot(); return; }
+    if (n > 0 && fh > (grid.clientHeight - HH()) * 0.8) { lastError = MSG.freezeRowsTooTall; renderFoot(); return; }
     frozenR = n;
   }
   lastError = "";
@@ -1174,7 +1224,7 @@ function draw() {
       + esc(lab) + "</div>";
   }
   const hstyle = "height:" + hh + "px;line-height:" + (hh - 1) + "px";
-  out += '<div class="h corner" data-r="-1" data-c="-1" title="すべて選択（Ctrl+A）" style="top:' + st
+  out += '<div class="h corner" data-r="-1" data-c="-1" title="' + esc(MSG.selectAll) + '" style="top:' + st
     + 'px;left:' + sl + 'px;width:' + rw + 'px;' + hstyle + ';z-index:5"></div>';
   layer.innerHTML = out;
   // 見えていない古い範囲は捨てる（メモリを使い続けないように）
@@ -1230,15 +1280,15 @@ function g6(v) {
   return String(Number(v.toPrecision(6)));
 }
 const sv = (name, v, raw) => name + ' <span class="sv" data-v="' + esc(raw ?? (v === null ? "nan" : String(v)))
-  + '" title="クリックで丸めない値をコピー">' + esc(g6(v)) + "</span>";
+  + '" title="' + esc(MSG.copyExact) + '">' + esc(g6(v)) + "</span>";
 function statsHtml() {
   if (!stat || stat.seq !== selSeq) { return ""; }
   switch (stat.state) {
-    case "wait": return "統計を計算中…";
-    case "link": return '<a data-act="stats">統計を計算</a>';
-    case "busy": return '<a data-act="stats" title="実行中は値を読めません">統計を計算</a>';
-    case "big": return "選択が大きすぎます（統計は " + ST_MAX.toLocaleString() + " セルまで）";
-    case "err": return '<span class="err">' + esc(stat.error || "統計を計算できませんでした") + "</span>";
+    case "wait": return esc(MSG.statsWait);
+    case "link": return '<a data-act="stats">' + esc(MSG.statsLink) + "</a>";
+    case "busy": return '<a data-act="stats" title="' + esc(MSG.statsBusy) + '">' + esc(MSG.statsLink) + "</a>";
+    case "big": return esc(fmt(MSG.statsBig, ST_MAX.toLocaleString()));
+    case "err": return '<span class="err">' + esc(stat.error || MSG.statsErr) + "</span>";
   }
   const d = stat.data;
   if (!d || d.kind === "none") { return ""; }
@@ -1249,7 +1299,7 @@ function statsHtml() {
   } else if (d.kind === "complex") {
     const m = d.mean, sg = m[1] !== null && m[1] < 0 ? "" : "+";
     part.push('mean <span class="sv" data-v="' + esc(String(m[0]) + sg + String(m[1]) + "j")
-      + '" title="クリックで丸めない値をコピー">' + esc(g6(m[0]) + sg + g6(m[1]) + "j") + "</span>");
+      + '" title="' + esc(MSG.copyExact) + '">' + esc(g6(m[0]) + sg + g6(m[1]) + "j") + "</span>");
     part.push(sv("|x| max", d.absmax));
   } else {
     part.push(sv("min", d.min), sv("max", d.max), sv("mean", d.mean), sv("std(N−1)", d.std));
@@ -1257,18 +1307,18 @@ function statsHtml() {
     if (d.inf) { part.push("Inf " + d.inf.toLocaleString()); }
   }
   let h = part.join(" · ");
-  if (d.numCols < d.allCols) { h += "（数値 " + d.numCols + "/" + d.allCols + " 列）"; }
+  if (d.numCols < d.allCols) { h += esc(fmt(MSG.numCols, d.numCols, d.allCols)); }
   return h;
 }
 
 function renderFoot() {
   const f = $("foot");
-  if (ended) { f.innerHTML = '<span class="err">セッションが終了しました</span>'; return; }
+  if (ended) { f.innerHTML = '<span class="err">' + esc(MSG.ended) + "</span>"; return; }
   let h = "";
   if (info) {
     const t = norm();
-    h += t ? "<span>選択 " + (t.r1 - t.r0) + "×" + selCols(t) + "  <code>" + esc(selLabel()) + "</code></span>"
-           : "<span>選択なし（プロット・コピーは全体）</span>";
+    h += t ? "<span>" + esc(fmt(MSG.selection, (t.r1 - t.r0) + "×" + selCols(t))) + "  <code>" + esc(selLabel()) + "</code></span>"
+           : "<span>" + esc(MSG.noSelection) + "</span>";
     const sh = statsHtml();
     if (sh) { h += "<span>" + sh + "</span>"; }
   }
@@ -1317,23 +1367,23 @@ function inspect() {
   if (!inspOn || !info) { return; }
   clearTimeout(inspTimer);
   inspTimer = setTimeout(() => {
-    if (!sel) { $("insp-head").textContent = "セルを選ぶと、その値を全文で表示します"; $("insp-body").textContent = ""; return; }
+    if (!sel) { $("insp-head").textContent = MSG.inspHint; $("insp-body").textContent = ""; return; }
     const r = sel.fr, c = sel.fc;
     const ex = selectionExpr(EXPR, info, { r0: r, r1: r + 1, c0: c, c1: c + 1 }, page, false);
-    $("insp-head").innerHTML = "<code>" + esc(ex) + "</code>  読み込み中…";
+    $("insp-head").innerHTML = "<code>" + esc(ex) + "</code>  " + esc(MSG.loading);
     send({ op: "cell", r, c, page, view: qview() }, { kind: "cell", seq: ++inspSeq, ex });
   }, 120);
 }
 function onCell(p, res) {
   if (p.seq !== inspSeq) { return; }
   if (!res || !res.ok) {
-    $("insp-head").innerHTML = "<code>" + esc(p.ex) + '</code>  <span class="err">' + esc((res && res.error) || "取得できませんでした") + "</span>";
+    $("insp-head").innerHTML = "<code>" + esc(p.ex) + '</code>  <span class="err">' + esc((res && res.error) || MSG.noValue) + "</span>";
     return;
   }
   const d = res.cell;
   $("insp-head").innerHTML = "<code>" + esc(p.ex) + "</code>  " + esc(d.type)
-    + (d.len !== null && d.len !== undefined ? "  ·  " + d.len.toLocaleString() + " 文字" : "")
-    + (d.cut ? "  ·  先頭 100,000 文字だけ表示" : "");
+    + (d.len !== null && d.len !== undefined ? "  ·  " + esc(fmt(MSG.chars, d.len.toLocaleString())) : "")
+    + (d.cut ? "  ·  " + esc(MSG.cut) : "");
   $("insp-body").textContent = d.text;
 }
 $("insp-btn").addEventListener("click", () => { inspOn = !inspOn; applyInsp(); render(); inspect(); });
@@ -1642,7 +1692,7 @@ function onMenu(m) {
     case "freezeRows": freezeAt("row", r + 1); break;
     case "unfreeze": frozenR = 0; frozenC = 0; render(); break;
     case "copyViewExpr":
-      if (view) { vscode.postMessage({ type: "clip", text: viewExpr(EXPR, info), label: "表示の式" }); }
+      if (view) { vscode.postMessage({ type: "clip", text: viewExpr(EXPR, info), label: MSG.viewExprLabel }); }
       break;
   }
 }
@@ -1661,14 +1711,14 @@ window.addEventListener("message", e => {
   else if (m.type === "menu") { onMenu(m); }
   else if (m.type === "ended") {
     ended = true; renderFoot(); renderTools();
-    if (!info) { showOverlay("セッションが終了しました"); }
+    if (!info) { showOverlay(esc(MSG.ended)); }
   }
 });
 grid.style.setProperty("--z", String(Z));
 $("zl").textContent = Math.round(Z * 100) + "%";
 $("rh").value = String(rows.base);
 applyInsp();
-showOverlay("読み込み中…");
+showOverlay(esc(MSG.loading));
 request(0, 0);
 </script></body></html>`;
 }

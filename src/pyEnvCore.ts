@@ -3,16 +3,19 @@
  * 単体テストできるよう、ファイルの有無などは呼び出し側から関数で渡す。
  */
 import * as path from "path";
+import { l10n } from "./l10nCore";
 
 /** どこから決まったインタプリタか（ログ・ツールチップに出す） */
 export type PySource = "setting" | "pythonExtension" | "dotVenv" | "default";
 
-export const SOURCE_LABEL: Record<PySource, string> = {
-  setting: "設定 ipydesk.pythonPath",
-  pythonExtension: "Python 拡張で選択中の環境",
-  dotVenv: "ワークスペースの .venv",
-  default: "PATH 上の python",
-};
+export function sourceLabel(s: PySource): string {
+  switch (s) {
+    case "setting": return l10n.t("Setting ipydesk.pythonPath");
+    case "pythonExtension": return l10n.t("Environment selected in the Python extension");
+    case "dotVenv": return l10n.t(".venv in the workspace");
+    default: return l10n.t("python on PATH");
+  }
+}
 
 /**
  * 設定値のパスを展開する。

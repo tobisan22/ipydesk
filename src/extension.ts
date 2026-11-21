@@ -39,8 +39,9 @@ import { VariableEditor, VarLayout, VarMenuCmd, VarQuery } from "./variableEdito
 import { FigureInfo, figureHtml } from "./figurePanel";
 import { HoverData, exprAt, hoverMarkdown } from "./hoverCore";
 import { registerRunFile } from "./runFile";
+import { setL10n } from "./l10nCore";
 import {
-  PySource, SOURCE_LABEL, expandPath, dotVenvPython, isUvVenvCfg, isUvProject, planInstall,
+  PySource, sourceLabel, expandPath, dotVenvPython, isUvVenvCfg, isUvProject, planInstall,
   manualInstallCommand, InstallPlan, samePath,
 } from "./pyEnvCore";
 import { pythonFromExtension, onPythonEnvChange, findUv } from "./pythonEnv";
@@ -113,7 +114,7 @@ function fetchUrl(url: string, timeoutMs = 5000): Promise<Buffer> {
     });
     req.on("error", reject);
     req.setTimeout(timeoutMs, () =>
-      req.destroy(new Error(`webagg (${url}) への接続がタイムアウトしました`)));
+      req.destroy(new Error(vscode.l10n.t("Connection to webagg ({0}) timed out", url))));
   });
 }
 
@@ -222,6 +223,7 @@ function cellAt(doc: vscode.TextDocument, line: number): { start: number; end: n
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  setL10n(vscode.l10n);
   // ---- 状態 ----
   type Stop = { file: string; line: number };
   interface Session {
@@ -342,22 +344,20 @@ export function activate(context: vscode.ExtensionContext) {
     const a = active();
     const n = enabledBreakpoints().length;
     if (a?.trace && a.trace.length > 0) {
-      bpStatus.text = "$(warning) BP トレース中";
-      bpStatus.tooltip = "赤丸のため、トレースを入れて実行中です（通常より遅くなります）。"
-        + "クリックで赤丸の一覧を表示";
+      bpStatus.text = vscode.l10n.t("$(warning) BP Tracing");
+      bpStatus.tooltip = vscode.l10n.t("Running with tracing because of breakpoints (slower than usual). Click to list breakpoints");
       bpStatus.backgroundColor = new vscode.ThemeColor("statusBarItem.warningBackground");
       bpStatus.show();
     } else if (!bpActive) {
-      bpStatus.text = "$(circle-outline) BP 無効";
-      bpStatus.tooltip = "すべての赤丸を一時的に無効にしています（クリックで一覧・再開）";
+      bpStatus.text = vscode.l10n.t("$(circle-outline) BP Off");
+      bpStatus.tooltip = vscode.l10n.t("All breakpoints are temporarily disabled (click to list / re-enable)");
       bpStatus.backgroundColor = undefined;
       bpStatus.show();
     } else if (n > 0) {
       bpStatus.text = `$(circle-filled) BP ${n}`;
-      bpStatus.tooltip = (breakpointMode() === "trace"
-        ? "赤丸があると、実行はトレース付きになり遅くなります（ipydesk.breakpointMode: trace）。"
-        : "赤丸の行に止まる呼び出しを埋め込んで実行します（止まるまでは速度が落ちません）。")
-        + "クリックで赤丸の一覧を表示（Ctrl+F5 は赤丸を無視して実行）";
+      bpStatus.tooltip = breakpointMode() === "trace"
+        ? vscode.l10n.t("With breakpoints, runs are traced and slower (ipydesk.breakpointMode: trace). Click to list breakpoints (Ctrl+F5 runs ignoring breakpoints)")
+        : vscode.l10n.t("Runs with a stop call injected at each breakpoint line (no slowdown until it stops). Click to list breakpoints (Ctrl+F5 runs ignoring breakpoints)");
       bpStatus.backgroundColor = undefined;
       bpStatus.show();
     } else {
@@ -371,14 +371,14 @@ export function activate(context: vscode.ExtensionContext) {
     const n = sessions.size;
     if (a?.stopped) {
       status.text = `$(debug-pause) ${a.name}: ${path.basename(a.stopped.file)}:${a.stopped.line}`;
-      status.tooltip = "ブレークポイントで停止中（クリックで続行）";
+      status.tooltip = vscode.l10n.t("Stopped at a breakpoint (click to continue)");
       status.backgroundColor = new vscode.ThemeColor("statusBarItem.warningBackground");
       status.command = "ipydesk.continue";
       status.show();
     } else if (a) {
-      status.text = n > 1 ? `$(terminal) ${a.name}（${n} セッション）` : "$(terminal) IPyDesk session";
-      status.tooltip = "IPython セッション稼働中（クリックでセッションを切り替え）"
-        + (a.python ? `\nPython: ${a.python.exe}（${SOURCE_LABEL[a.python.source]}）` : "");
+      status.text = n > 1 ? vscode.l10n.t("$(terminal) {0} ({1} sessions)", a.name, n) : "$(terminal) IPyDesk session";
+      status.tooltip = vscode.l10n.t("IPython session running (click to switch sessions)")
+        + (a.python ? "\n" + vscode.l10n.t("Python: {0} ({1})", a.python.exe, sourceLabel(a.python.source)) : "");
       status.backgroundColor = undefined;
       status.command = "ipydesk.selectSession";
       status.show();
@@ -390,7 +390,7 @@ export function activate(context: vscode.ExtensionContext) {
       const where = e.error!.where ? ` (${e.error!.where})` : "";
       errStatus.text = `$(warning) ${e.error!.type}${where}`;
       errStatus.tooltip = `${sessions.size > 1 ? e.name + ": " : ""}`
-        + "エラーで終了しました。クリックでエラーの行に入ります（IPyDesk: Debug Last Error）";
+        + vscode.l10n.t("Ended with an error. Click to debug at the error line (IPyDesk: Debug Last Error)");
       errStatus.show();
     } else {
       errStatus.hide();
@@ -634,15 +634,15 @@ export function activate(context: vscode.ExtensionContext) {
         // 履歴の画像をコピーする。fighist/ の中のファイルだけを受け付ける
         const file = path.resolve(s.dir, m.file);
         if (!file.startsWith(path.join(s.dir, "fighist") + path.sep) || process.platform !== "win32") {
-          vscode.window.showWarningMessage("IPyDesk: 画像のクリップボードコピーは Windows のみ対応です");
+          vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Copying images to the clipboard is supported on Windows only"));
           return;
         }
         try {
           await setClipboardImage(file);
-          vscode.window.setStatusBarMessage("IPyDesk: 履歴の図をコピーしました", 2000);
+          vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: Copied the figure from history"), 2000);
         } catch (e) {
           vscode.window.showErrorMessage(
-            `IPyDesk: コピーに失敗しました — ${e instanceof Error ? e.message : String(e)}`);
+            vscode.l10n.t("IPyDesk: Copy failed — {0}", e instanceof Error ? e.message : String(e)));
         }
       }
     });
@@ -713,11 +713,11 @@ export function activate(context: vscode.ExtensionContext) {
       const data = await fetchUrl(`${base}/${req.figure}/download.${fmt}`);
       fs.writeFileSync(uri.fsPath, data);
       vscode.window.setStatusBarMessage(
-        `IPyDesk: ${path.basename(uri.fsPath)} を保存しました`, 2500);
+        vscode.l10n.t("IPyDesk: Saved {0}", path.basename(uri.fsPath)), 2500);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       extLog(`SAVE  失敗: ${msg}`);
-      vscode.window.showErrorMessage(`IPyDesk: 保存に失敗しました — ${msg}`);
+      vscode.window.showErrorMessage(vscode.l10n.t("IPyDesk: Save failed — {0}", msg));
     }
   };
 
@@ -885,7 +885,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: `IPyDesk: ${pkgs.join(", ")} をインストールしています…`,
+        title: vscode.l10n.t("IPyDesk: Installing {0}…", pkgs.join(", ")),
       },
       () => new Promise<boolean>(resolve => {
         extLog(`DEPS  ${cmd} ${args.join(" ")}${cwd ? ` (cwd=${cwd})` : ""}`);
@@ -896,7 +896,7 @@ export function activate(context: vscode.ExtensionContext) {
               const msg = (stderr || err.message).trim();
               extLog(`DEPS  インストール失敗: ${msg.slice(0, 400)}`);
               vscode.window.showErrorMessage(
-                `IPyDesk: インストールに失敗しました — ${msg.split("\n").pop()?.slice(0, 200)}`);
+                vscode.l10n.t("IPyDesk: Installation failed — {0}", msg.split("\n").pop()?.slice(0, 200) ?? ""));
               resolve(false);
               return;
             }
@@ -926,7 +926,7 @@ export function activate(context: vscode.ExtensionContext) {
    */
   const offerInstall = async (probe: Probe, pkgs: string[], env: { [k: string]: string }) => {
     const plan = await installPlanFor(probe);
-    const msg = `IPyDesk: 依存パッケージが不足しています（${pkgs.join(", ")}）`;
+    const msg = vscode.l10n.t("IPyDesk: Missing dependencies ({0})", pkgs.join(", "));
     switch (plan.kind) {
       case "pip": {
         const pick = await vscode.window.showWarningMessage(msg, "インストール", "あとで");
@@ -934,7 +934,8 @@ export function activate(context: vscode.ExtensionContext) {
           || await installDeps(probe.exe, ["-m", "pip", "install", ...pkgs], pkgs, env);
       }
       case "uv": {
-        const pick = await vscode.window.showWarningMessage(`${msg}。uv で入れます`, "インストール", "あとで");
+        const pick = await vscode.window.showWarningMessage(
+          vscode.l10n.t("{0}. They will be installed with uv", msg), "インストール", "あとで");
         return pick !== "インストール"
           || await installDeps(plan.uv, ["pip", "install", "--python", probe.exe, ...pkgs], pkgs, env);
       }
@@ -942,8 +943,7 @@ export function activate(context: vscode.ExtensionContext) {
         const ADD = "pyproject に追加";
         const ONLY = "この環境にだけ入れる";
         const pick = await vscode.window.showWarningMessage(
-          `${msg}。uv プロジェクトです — 「${ADD}」は uv add --dev で pyproject.toml と uv.lock を`
-          + `書き換えます。「${ONLY}」は uv pip install で入れますが、次の uv sync で消えます`,
+          vscode.l10n.t("{0}. This is a uv project — \"{1}\" runs uv add --dev and rewrites pyproject.toml and uv.lock. \"{2}\" installs with uv pip install, but the next uv sync removes them", msg, ADD, ONLY),
           ADD, ONLY, "あとで");
         if (pick === ADD) {
           return installDeps(plan.uv, ["add", "--dev", ...pkgs], pkgs, env, plan.root);
@@ -956,12 +956,9 @@ export function activate(context: vscode.ExtensionContext) {
       case "none": {
         const cmd = manualInstallCommand(plan, probe.exe, pkgs);
         await vscode.env.clipboard.writeText(cmd);
-        void vscode.window.showWarningMessage(
-          `${msg}。この環境には pip が無く、uv も見つかりません。`
-          + (plan.uvProject
-            ? `ターミナルで ${cmd} を実行してください`
-            : `${cmd} で pip を入れるか、uv をインストールしてください（設定 ipydesk.uvPath でも指定できます）`)
-          + "（コマンドをクリップボードにコピーしました）");
+        void vscode.window.showWarningMessage(plan.uvProject
+          ? vscode.l10n.t("{0}. This environment has no pip and uv was not found. Run {1} in a terminal (the command was copied to the clipboard)", msg, cmd)
+          : vscode.l10n.t("{0}. This environment has no pip and uv was not found. Install pip with {1}, or install uv (you can also set ipydesk.uvPath) (the command was copied to the clipboard)", msg, cmd));
         return true;
       }
     }
@@ -1057,7 +1054,7 @@ export function activate(context: vscode.ExtensionContext) {
   const openArgsFile = async (file?: string) => {
     const p = argsFilePath();
     if (!p) {
-      vscode.window.showWarningMessage("IPyDesk: フォルダを開くと引数を保存できます");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a folder to save arguments"));
       return;
     }
     if (!fs.existsSync(p)) { writeArgsFile(p, { version: 1, scripts: {} }); }
@@ -1098,7 +1095,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (!argBrokenWarned) {
         argBrokenWarned = true;
         void vscode.window.showWarningMessage(
-          `IPyDesk: ${ARGS_FILE} を読めません（${r.error}）。直すまで直前の内容で動きます`, "開く")
+          vscode.l10n.t("IPyDesk: Cannot read {0} ({1}). The previous contents are used until it is fixed", ARGS_FILE, r.error), "開く")
           .then(c => { if (c === "開く") { void openArgsFile(); } });
       }
     }
@@ -1108,12 +1105,12 @@ export function activate(context: vscode.ExtensionContext) {
   const mutateList = (file: string, fn: (l: string[]) => string[]): boolean => {
     const p = argsFilePath();
     if (!p) {
-      vscode.window.showWarningMessage("IPyDesk: フォルダを開くと引数を保存できます");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a folder to save arguments"));
       return false;
     }
     loadArgs();
     if (argBroken) {
-      vscode.window.showWarningMessage(`IPyDesk: ${ARGS_FILE} を直してから変更してください`);
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Fix {0} before making changes", ARGS_FILE));
       return false;
     }
     const key = ArgList.lookup(argData, argKeyOf(file)) ?? argKeyOf(file);   // 既存の表記を保つ
@@ -1152,24 +1149,24 @@ export function activate(context: vscode.ExtensionContext) {
     const file = ed.document.uri.fsPath;
     argsStatus.text = "$(symbol-parameter)";
     if (!vscodeDir()) {
-      argsStatus.tooltip = "フォルダを開くと引数を保存できます";
+      argsStatus.tooltip = vscode.l10n.t("Open a folder to save arguments");
       argsStatus.show();
       return;
     }
     const l = ArgList.list(argData, argKeyOf(file));
     const a = getArgs(file);
     if (l.length === 0) {
-      argsStatus.tooltip = "引数なし — クリックで設定";
+      argsStatus.tooltip = vscode.l10n.t("No arguments — click to set");
     } else {
       argsStatus.text = a
         ? `$(symbol-parameter) ${a.length > 30 ? a.slice(0, 30) + "…" : a}`
-        : "$(symbol-parameter) なし";
+        : vscode.l10n.t("$(symbol-parameter) None");
       const md = new vscode.MarkdownString();
       l.forEach((x, i) => {
         if (i > 0) { md.appendMarkdown("\n\n"); }
         md.appendText(`${x === a ? "✓ " : "\u2003 "}${x}`);
       });
-      md.appendMarkdown("\n\n---\n\nクリックで切り替え");
+      md.appendMarkdown("\n\n---\n\n" + vscode.l10n.t("Click to switch"));
       argsStatus.tooltip = md;
     }
     argsStatus.show();
@@ -1180,9 +1177,9 @@ export function activate(context: vscode.ExtensionContext) {
     for (const ch of raw) {
       if (q) { if (ch === q) { q = ""; } } else if (ch === '"' || ch === "'") { q = ch; }
     }
-    if (q) { return "引用符が閉じていません"; }
+    if (q) { return vscode.l10n.t("Unclosed quote"); }
     if (raw.trimEnd().endsWith("?")) {
-      return '末尾の ? は IPython のヘルプになります。"…?" と囲んでください';
+      return vscode.l10n.t("A trailing ? opens IPython help. Quote it like \"…?\"");
     }
     return undefined;
   };
@@ -1191,13 +1188,13 @@ export function activate(context: vscode.ExtensionContext) {
   /** 引数の一覧を出して選ばせる。実行してよい（選ばれた）なら true。Esc は false */
   const pickArgs = (file: string, mode: "set" | "run"): Promise<boolean> => {
     if (!vscodeDir()) {
-      vscode.window.showWarningMessage("IPyDesk: フォルダを開くと引数を保存できます");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a folder to save arguments"));
       return Promise.resolve(false);
     }
     loadArgs();
     const base = path.basename(file);
     const title = mode === "run"
-      ? `IPyDesk: 引数を選んで実行（${base}）` : `IPyDesk: 引数（${base}）`;
+      ? vscode.l10n.t("IPyDesk: Pick Arguments and Run ({0})", base) : vscode.l10n.t("IPyDesk: Arguments ({0})", base);
     const itemButtons: vscode.QuickInputButton[] = [
       { iconPath: new vscode.ThemeIcon("edit"), tooltip: "編集" },
       { iconPath: new vscode.ThemeIcon("trash"), tooltip: "削除" },
@@ -1205,9 +1202,9 @@ export function activate(context: vscode.ExtensionContext) {
     return new Promise<boolean>(resolve => {
       const qp = vscode.window.createQuickPick<ArgItem>();
       qp.title = title;
-      qp.placeholder = '絞り込み、または新しい引数を入力（例: --n 10 --in "C:\\data\\a b.csv"）';
+      qp.placeholder = vscode.l10n.t("Filter, or type new arguments (e.g. --n 10 --in \"C:\\data\\a b.csv\")");
       qp.matchOnDescription = false;
-      qp.buttons = [{ iconPath: new vscode.ThemeIcon("json"), tooltip: `${ARGS_FILE} を開く` }];
+      qp.buttons = [{ iconPath: new vscode.ThemeIcon("json"), tooltip: vscode.l10n.t("Open {0}", ARGS_FILE) }];
       let finished = false;
       let editing = false;
       const finish = (v: boolean) => {
@@ -1225,7 +1222,7 @@ export function activate(context: vscode.ExtensionContext) {
           const err = validateArgs(typed);
           items.push(err
             ? { label: `$(error) ${err}`, act: "error", alwaysShow: true }
-            : { label: `$(add) 「${typed}」を追加`, act: "add", alwaysShow: true });
+            : { label: vscode.l10n.t("$(add) Add \"{0}\"", typed), act: "add", alwaysShow: true });
         }
         const argItems: ArgItem[] = l.map(a => ({
           label: `${a === cur ? "$(check)" : "\u2003\u2002"} ${a}`,
@@ -1234,7 +1231,7 @@ export function activate(context: vscode.ExtensionContext) {
         }));
         items.push(...argItems);
         items.push({ label: "", kind: vscode.QuickPickItemKind.Separator });
-        items.push({ label: "(引数なし)", act: "none", alwaysShow: true });
+        items.push({ label: vscode.l10n.t("(No arguments)"), act: "none", alwaysShow: true });
         qp.items = items;
         if (initial) {
           const hit = argItems.find(x => x.args === cur);
@@ -1277,7 +1274,7 @@ export function activate(context: vscode.ExtensionContext) {
         editing = true;
         qp.hide();
         const v = await vscode.window.showInputBox({
-          title: `IPyDesk: 引数を編集（${base}）`,
+          title: vscode.l10n.t("IPyDesk: Edit Arguments ({0})", base),
           value: old,
           validateInput: validateArgs,
         });
@@ -1321,7 +1318,7 @@ export function activate(context: vscode.ExtensionContext) {
     scriptPath?: string, cell?: { start: number; end: number }, id?: number, pm = false,
     noBp = false, scriptArgs = "") => {
     if (starting) {
-      vscode.window.setStatusBarMessage("IPyDesk: セッションを起動中です", 3000);
+      vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: A session is starting"), 3000);
       return;
     }
     starting = true;
@@ -1342,7 +1339,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     const vsdir = vscodeDir();
     if (!vsdir) {
-      vscode.window.showWarningMessage("IPyDesk: フォルダを開いてから実行してください");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a folder before running"));
       return;
     }
     // 再起動で引き継ぐ番号が、片付けから起動までの間に使われていたら空いている番号へ
@@ -1373,9 +1370,9 @@ export function activate(context: vscode.ExtensionContext) {
     }
     if (!probe) {
       const hint = cands[0]?.source === "setting"
-        ? `設定 ipydesk.pythonPath（${cands[0].exe}）を確認してください`
-        : "VS Code 右下で Python 環境を選ぶか、設定 ipydesk.pythonPath を指定してください";
-      vscode.window.showErrorMessage(`IPyDesk: Python を実行できません — ${hint}`);
+        ? vscode.l10n.t("Check the setting ipydesk.pythonPath ({0})", cands[0].exe)
+        : vscode.l10n.t("Select a Python environment at the bottom right of VS Code, or set ipydesk.pythonPath");
+      vscode.window.showErrorMessage(vscode.l10n.t("IPyDesk: Cannot run Python — {0}", hint));
       extLog(`PROBE 中止: ${lastErr.slice(0, 300)}`);
       return;
     }
@@ -1395,10 +1392,10 @@ export function activate(context: vscode.ExtensionContext) {
     // 心当たりを添えてここで止める（ターミナルの一瞬のエラーより分かりやすい）。
     if (!probe.ipydesk) {
       const hint = bundled
-        ? `同梱版に PYTHONPATH が通っていません（${env.PYTHONPATH ?? "未設定"}）`
-        : "設定 ipydesk.useBundledPython が false です。pip install -e ./python を実行するか true に戻してください";
+        ? vscode.l10n.t("PYTHONPATH does not include the bundled version ({0})", env.PYTHONPATH ?? vscode.l10n.t("not set"))
+        : vscode.l10n.t("The setting ipydesk.useBundledPython is false. Run pip install -e ./python or set it back to true");
       extLog(`PROBE 中止: ipydesk を import できない — ${hint}`);
-      vscode.window.showErrorMessage(`IPyDesk: ipydesk を import できません — ${hint}`);
+      vscode.window.showErrorMessage(vscode.l10n.t("IPyDesk: Cannot import ipydesk — {0}", hint));
       return;
     }
 
@@ -1471,8 +1468,9 @@ export function activate(context: vscode.ExtensionContext) {
     const target = forceNew ? undefined : pickSession();
     if (!forceNew && a && target !== a && isAlive(a)) {
       vscode.window.setStatusBarMessage(
-        `IPyDesk: ${a.name} は${a.stopped ? "停止中" : "実行中"}のため`
-        + ` ${target?.name ?? "新しいセッション"} で実行します`, 4000);
+        a.stopped
+          ? vscode.l10n.t("IPyDesk: {0} is stopped, so running in {1}", a.name, target?.name ?? vscode.l10n.t("a new session"))
+          : vscode.l10n.t("IPyDesk: {0} is busy, so running in {1}", a.name, target?.name ?? vscode.l10n.t("a new session")), 4000);
     }
     if (!target) {
       await startSession(scriptPath, cell, undefined, pm, noBp, args);
@@ -1516,7 +1514,7 @@ export function activate(context: vscode.ExtensionContext) {
     const ed = vscode.window.activeTextEditor;
     trackCodeEditor(ed);
     if (!ed || ed.document.languageId !== "python") {
-      vscode.window.showWarningMessage("IPyDesk: Python ファイルを開いてください");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a Python file"));
       return undefined;
     }
     return ed;
@@ -1548,7 +1546,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (cellMarkers(ed.document).length === 0) {
       // 区切りが無いファイルは全体が 1 セル。黙って全部走ると驚くので一言出す。
       vscode.window.setStatusBarMessage(
-        "IPyDesk: セル区切り（# %%）が無いのでファイル全体を実行します", 3000);
+        vscode.l10n.t("IPyDesk: No cell markers (# %%), so running the whole file"), 3000);
     }
     await runRange(ed.document, cell.start, cell.end);
     if (advance) { moveCursor(ed, cell.end); }   // 次のセルの先頭（= 区切り行）へ
@@ -1621,21 +1619,19 @@ export function activate(context: vscode.ExtensionContext) {
     if (!ed || !doc || !isKeybindings(ed)) {
       await vscode.env.clipboard.writeText(keyRulesText());
       vscode.window.showWarningMessage(
-        "IPyDesk: keybindings.json を開けませんでした。設定をクリップボードにコピーしたので、"
-        + "「基本設定: キーボードショートカット (JSON)」を開いて貼り付けてください");
+        vscode.l10n.t("IPyDesk: Could not open keybindings.json. The settings were copied to the clipboard; open \"Preferences: Open Keyboard Shortcuts (JSON)\" and paste them"));
       return;
     }
     const text = doc.getText();
     if (text.includes("ipydesk.runCell")) {
-      vscode.window.showInformationMessage("IPyDesk: セル実行のキー設定は既に追加されています");
+      vscode.window.showInformationMessage(vscode.l10n.t("IPyDesk: The cell keybindings are already added"));
       return;
     }
     const close = text.lastIndexOf("]");
     if (close < 0) {
       await vscode.env.clipboard.writeText(keyRulesText());
       vscode.window.showWarningMessage(
-        "IPyDesk: keybindings.json の形が想定と違うため自動で追加できませんでした。"
-        + "設定をクリップボードにコピーしたので、[ ] の中に貼り付けてください");
+        vscode.l10n.t("IPyDesk: keybindings.json has an unexpected format, so the keybindings could not be added automatically. The settings were copied to the clipboard; paste them inside [ ]"));
       return;
     }
     // 直前の要素があればカンマで続ける（コメントは判定から外す）
@@ -1645,7 +1641,7 @@ export function activate(context: vscode.ExtensionContext) {
     await ed.edit(b => b.insert(doc.positionAt(close), snippet));
     await doc.save();
     vscode.window.showInformationMessage(
-      "IPyDesk: Ctrl+Enter / Shift+Enter を IPyDesk のセル実行に割り当てました");
+      vscode.l10n.t("IPyDesk: Assigned Ctrl+Enter / Shift+Enter to IPyDesk cell runs"));
   };
 
   /** Jupyter / Python 拡張が入っていれば、最初の1回だけ割り当てを提案する */
@@ -1653,8 +1649,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (context.globalState.get<boolean>(KEY_PROMPT_DONE)) { return; }
     if (!RIVAL_EXTENSIONS.some(id => vscode.extensions.getExtension(id))) { return; }
     const pick = await vscode.window.showInformationMessage(
-      "IPyDesk: Ctrl+Enter / Shift+Enter は Jupyter 拡張にも割り当てられていて、"
-      + "そのままだとインタラクティブウィンドウが開きます。IPyDesk のセル実行を優先しますか？",
+      vscode.l10n.t("IPyDesk: Ctrl+Enter / Shift+Enter are also assigned by the Jupyter extension and open the Interactive Window as is. Give priority to IPyDesk cell runs?"),
       "IPyDesk を優先", "あとで", "今後表示しない");
     if (pick === "IPyDesk を優先") {
       await installCellKeybindings();
@@ -1669,7 +1664,7 @@ export function activate(context: vscode.ExtensionContext) {
     trackCodeEditor(vscode.window.activeTextEditor);
     const doc = vscode.window.activeTextEditor?.document;
     if (!doc || doc.languageId !== "python") {
-      vscode.window.showWarningMessage("IPyDesk: Python ファイルを開いてください");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a Python file"));
       return;
     }
     await doc.save();
@@ -1685,7 +1680,7 @@ export function activate(context: vscode.ExtensionContext) {
     dumpBreakpoints();
     updateStatus();
     vscode.window.setStatusBarMessage(
-      v ? "IPyDesk: 赤丸を有効に戻しました" : "IPyDesk: すべての赤丸を一時的に無効にしました", 3000);
+      v ? vscode.l10n.t("IPyDesk: Breakpoints re-enabled") : vscode.l10n.t("IPyDesk: All breakpoints temporarily disabled"), 3000);
   };
 
   /** 赤丸を 1 つ無効にする（VS Code に enabled を直接変える API はないので、作り直す） */
@@ -1714,16 +1709,16 @@ export function activate(context: vscode.ExtensionContext) {
     type Item = vscode.QuickPickItem & { loc?: BpLoc; toggle?: boolean };
     const items: Item[] = [
       {
-        label: bpActive ? "$(circle-slash) すべての赤丸を一時的に無効にする" : "$(circle-filled) 赤丸を有効に戻す",
+        label: bpActive ? vscode.l10n.t("$(circle-slash) Temporarily Disable All Breakpoints") : vscode.l10n.t("$(circle-filled) Re-enable Breakpoints"),
         toggle: true,
       },
-      { label: traced.length > 0 ? "トレースの原因になっている赤丸" : "有効な赤丸", kind: vscode.QuickPickItemKind.Separator },
+      { label: traced.length > 0 ? vscode.l10n.t("Breakpoints causing tracing") : vscode.l10n.t("Enabled breakpoints"), kind: vscode.QuickPickItemKind.Separator },
       ...locs.map(l => ({ label: locLabel(l), description: path.dirname(l.file), loc: l })),
     ];
-    if (locs.length === 0) { items.push({ label: "（有効な赤丸はありません）" }); }
+    if (locs.length === 0) { items.push({ label: vscode.l10n.t("(No enabled breakpoints)") }); }
     const pick = await vscode.window.showQuickPick(items, {
-      title: "IPyDesk: 赤丸",
-      placeHolder: bpActive ? "選ぶと赤丸の位置を開きます" : "赤丸は一時的に無効です",
+      title: vscode.l10n.t("IPyDesk: Breakpoints"),
+      placeHolder: bpActive ? vscode.l10n.t("Pick one to open its location") : vscode.l10n.t("Breakpoints are temporarily disabled"),
     });
     if (pick?.toggle) { await setBpActive(!bpActive); }
     else if (pick?.loc) { await openLoc(pick.loc); }
@@ -1735,10 +1730,10 @@ export function activate(context: vscode.ExtensionContext) {
     if (limit <= 0 || done.sec < limit || s.traceNotified === done.id) { return; }
     s.traceNotified = done.id;
     const first = done.bps[0];
-    const where = first ? `${locLabel(first)}${done.bps.length > 1 ? ` ほか ${done.bps.length - 1} 個` : ""}` : "";
+    const where = first ? done.bps.length > 1 ? vscode.l10n.t("{0} and {1} more", locLabel(first), done.bps.length - 1) : locLabel(first) : "";
     const REPLAY = "赤丸なしで再実行", DISABLE = "この赤丸を無効化", NEWSESS = "新しいセッションで実行";
     const pick = await vscode.window.showInformationMessage(
-      `IPyDesk: 赤丸（${where}）のため、トレース付きの低速モードで実行しました（${done.sec.toFixed(1)} 秒）`,
+      vscode.l10n.t("IPyDesk: Ran in slow traced mode because of breakpoints ({0}) ({1} s)", where, done.sec.toFixed(1)),
       REPLAY, DISABLE, NEWSESS);
     const run = s.lastRun;
     if (pick === REPLAY && run) {
@@ -1750,7 +1745,7 @@ export function activate(context: vscode.ExtensionContext) {
       if (targets.length > 1) {
         const sel = await vscode.window.showQuickPick(
           targets.map(l => ({ label: locLabel(l), description: path.dirname(l.file), loc: l })),
-          { title: "無効にする赤丸", canPickMany: true });
+          { title: vscode.l10n.t("Breakpoints to disable"), canPickMany: true });
         targets = sel?.map(x => x.loc) ?? [];
       }
       targets.forEach(disableBreakpoint);
@@ -1763,7 +1758,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("ipydesk.runWithArgs", async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== "python") {
-        vscode.window.showWarningMessage("IPyDesk: Python ファイルを開いてください");
+        vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a Python file"));
         return;
       }
       if (await pickArgs(doc.uri.fsPath, "run")) { await runFile(false)(); }
@@ -1771,7 +1766,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand("ipydesk.setArgs", async () => {
       const doc = vscode.window.activeTextEditor?.document;
       if (!doc || doc.languageId !== "python") {
-        vscode.window.showWarningMessage("IPyDesk: Python ファイルを開いてください");
+        vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Open a Python file"));
         return;
       }
       await pickArgs(doc.uri.fsPath, "set");
@@ -1791,11 +1786,11 @@ export function activate(context: vscode.ExtensionContext) {
       const s = errorSession();
       if (!s) {
         vscode.window.showInformationMessage(
-          "IPyDesk: 直前のエラーはありません（次の実行を始めると消えます）");
+          vscode.l10n.t("IPyDesk: No previous error (it is cleared when the next run starts)"));
         return;
       }
       if (s.stopped || isBusy(s)) {
-        vscode.window.showWarningMessage(`IPyDesk: ${s.name} は実行中のため入れません`);
+        vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: {0} is busy, so you cannot enter it", s.name));
         return;
       }
       setActive(s);
@@ -1805,18 +1800,18 @@ export function activate(context: vscode.ExtensionContext) {
 
     vscode.commands.registerCommand("ipydesk.selectSession", async () => {
       if (sessions.size === 0) {
-        vscode.window.showInformationMessage("IPyDesk: 稼働中のセッションはありません");
+        vscode.window.showInformationMessage(vscode.l10n.t("IPyDesk: No running sessions"));
         return;
       }
       const items = [...sessions.values()].sort((a, b) => a.id - b.id).map(s => ({
         label: `${s.id === activeId ? "$(check) " : ""}${s.name}`,
         description: s.stopped
           ? `⏸ ${path.basename(s.stopped.file)}:${s.stopped.line}`
-          : isBusy(s) ? "実行中" : "待機中",
+          : isBusy(s) ? vscode.l10n.t("Busy") : vscode.l10n.t("Idle"),
         s,
       }));
       const pick = await vscode.window.showQuickPick(items, {
-        placeHolder: "F5 / セル実行の送り先にするセッション",
+        placeHolder: vscode.l10n.t("Session to send F5 / cell runs to"),
       });
       if (pick) {
         setActive(pick.s);
@@ -1839,8 +1834,8 @@ export function activate(context: vscode.ExtensionContext) {
       if (!figuresInTabs()) {
         vscode.window.showInformationMessage(
           figureDisplay() === "window"
-            ? "IPyDesk: 設定 ipydesk.figureDisplay が window のため、図は別ウィンドウに出ています"
-            : "IPyDesk: 設定 ipydesk.figureDisplay が none のため、図は表示されません");
+            ? vscode.l10n.t("IPyDesk: The setting ipydesk.figureDisplay is window, so figures are shown in separate windows")
+            : vscode.l10n.t("IPyDesk: The setting ipydesk.figureDisplay is none, so figures are not shown"));
         return;
       }
       const s = active();
@@ -1859,14 +1854,14 @@ export function activate(context: vscode.ExtensionContext) {
 
     vscode.commands.registerCommand("ipydesk.copyFigure", async () => {
       if (process.platform !== "win32") {
-        vscode.window.showWarningMessage("IPyDesk: 画像のクリップボードコピーは Windows のみ対応です");
+        vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Copying images to the clipboard is supported on Windows only"));
         return;
       }
       // アイコンを押した時点でフォーカスされているタブを優先し、無ければ直近のものを使う
       const focused = allFigurePanels().find(f => f.p.active);
       const fig = focused ? { sid: focused.s.id, num: focused.num } : activeFigure;
       if (fig === undefined) {
-        vscode.window.showWarningMessage("IPyDesk: コピーする Figure タブがありません");
+        vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: No Figure tab to copy"));
         return;
       }
       const num = fig.num;
@@ -1876,11 +1871,11 @@ export function activate(context: vscode.ExtensionContext) {
         const png = await fetchUrl(`${base}/${num}/download.png`);
         fs.writeFileSync(tmp, png);
         await setClipboardImage(tmp);
-        vscode.window.setStatusBarMessage(`IPyDesk: Figure ${num} をコピーしました`, 2000);
+        vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: Copied Figure {0}", num), 2000);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         extLog(`COPY  失敗: ${msg}`);
-        vscode.window.showErrorMessage(`IPyDesk: Figure ${num} のコピーに失敗しました — ${msg}`);
+        vscode.window.showErrorMessage(vscode.l10n.t("IPyDesk: Failed to copy Figure {0} — {1}", num, msg));
       } finally {
         removeQuiet(tmp);
       }
@@ -2014,7 +2009,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   const queryVar = async (sid: number, q: VarQuery, timeoutMs = VAR_TIMEOUT_MS): Promise<any> => {
     const s = sessions.get(sid);
-    if (!s || !isAlive(s)) { throw new Error("セッションが終了しています"); }
+    if (!s || !isAlive(s)) { throw new Error(vscode.l10n.t("The session has ended")); }
     const id = `${Date.now().toString(36)}_${(varSeq++).toString(36)}`;
     const req = path.join(s.dir, `${VAR_REQ_PREFIX}${id}.json`);
     const res = path.join(s.dir, `${VAR_RES_PREFIX}${id}.json`);
@@ -2033,24 +2028,24 @@ export function activate(context: vscode.ExtensionContext) {
       } catch { continue; }       // 置き換えの途中。次の周回で読む
     }
     removeQuiet(req);
-    throw new Error("Python から応答がありません（古い ipydesk のセッションか、処理が詰まっています）");
+    throw new Error(vscode.l10n.t("No response from Python (an old ipydesk session, or processing is stuck)"));
   };
 
   /** Variable Editor のボタンから、コード（プロット）をセッションで実行する */
   const runInSession = (sid: number, code: string) => {
     const s = sessions.get(sid);
     if (!s || !isAlive(s)) {
-      vscode.window.showWarningMessage("IPyDesk: セッションが終了しています");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: The session has ended"));
       return;
     }
     // 停止中は pdb がそのフレームで実行する。実行中は入力が溜まるだけなので送らない
     if (!s.stopped && isBusy(s)) {
-      vscode.window.showWarningMessage(`IPyDesk: ${s.name} は実行中のため、終わってからもう一度押してください`);
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: {0} is busy; press again after it finishes", s.name));
       return;
     }
     if (figureDisplay() === "none") {
       vscode.window.setStatusBarMessage(
-        "IPyDesk: ipydesk.figureDisplay が none のため、図は表示されません", 4000);
+        vscode.l10n.t("IPyDesk: ipydesk.figureDisplay is none, so figures are not shown"), 4000);
     }
     s.lastUsed = Date.now();
     s.terminal.show(true);
@@ -2074,7 +2069,7 @@ export function activate(context: vscode.ExtensionContext) {
     if (!expr) { return; }
     if (!s) {
       vscode.window.showInformationMessage(
-        "IPyDesk: セッションがありません。F5 で実行してから開いてください");
+        vscode.l10n.t("IPyDesk: No session. Run with F5 before opening"));
       return;
     }
     const open = varEditors.find(v => v.sid === s.id && v.expr === expr);
@@ -2101,18 +2096,18 @@ export function activate(context: vscode.ExtensionContext) {
     const s = active();
     if (!s) {
       vscode.window.showInformationMessage(
-        "IPyDesk: セッションがありません。F5 で実行してから開いてください");
+        vscode.l10n.t("IPyDesk: No session. Run with F5 before opening"));
       return;
     }
     const vars = (s.ws?.vars ?? []).filter(v => v.open);
     const qp = vscode.window.createQuickPick<vscode.QuickPickItem>();
-    qp.placeholder = "Variable Editor で開く変数（一覧に無い式も入力できます）";
+    qp.placeholder = vscode.l10n.t("Variable to open in Variable Editor (you can also type an expression not in the list)");
     const base: vscode.QuickPickItem[] = vars.map(v => ({ label: v.name, description: `${v.size}  ${v.cls}` }));
     qp.items = base;
     qp.onDidChangeValue(val => {
       const t = val.trim();
       qp.items = t && !base.some(b => b.label === t)
-        ? [{ label: t, description: "式として開く" }, ...base] : base;
+        ? [{ label: t, description: vscode.l10n.t("Open as expression") }, ...base] : base;
     });
     qp.onDidAccept(() => {
       const pick = qp.selectedItems[0]?.label ?? qp.value;
@@ -2257,11 +2252,11 @@ export function activate(context: vscode.ExtensionContext) {
       if (sessions.size === 0) { return; }
       // 設定変更の反映だけは、古い設定のセッションを残しても紛らわしいので置き換える
       const pick = await vscode.window.showInformationMessage(
-        "IPyDesk: 図の表示先が変わりました。アクティブなセッションを空のセッションに置き換えると反映されます（変数は消えます）",
+        vscode.l10n.t("IPyDesk: The figure display changed. Replace the active session with an empty session to apply it (variables are lost)"),
         "置き換える");
       if (pick !== "置き換える") { return; }
       if (starting) {   // 片付けだけして起動されない、を避ける
-        vscode.window.setStatusBarMessage("IPyDesk: セッションを起動中です", 3000);
+        vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: A session is starting"), 3000);
         return;
       }
       const s = active();
@@ -2287,11 +2282,11 @@ export function activate(context: vscode.ExtensionContext) {
       if (!next || (s.python && samePath(next.exe, s.python.exe))) { return; }
       extLog(`PYENV ${why}: ${s.python?.exe ?? "?"} → ${next.exe}（${next.source}）`);
       const pick = await vscode.window.showInformationMessage(
-        `IPyDesk: ${why}。アクティブなセッションを新しい環境（${next.exe}）で置き換えますか？（変数は消えます）`,
+        vscode.l10n.t("IPyDesk: {0}. Replace the active session with the new environment ({1})? (variables are lost)", why, next.exe),
         "置き換える");
       if (pick !== "置き換える" || sessions.get(s.id) !== s) { return; }
       if (starting) {
-        vscode.window.setStatusBarMessage("IPyDesk: セッションを起動中です", 3000);
+        vscode.window.setStatusBarMessage(vscode.l10n.t("IPyDesk: A session is starting"), 3000);
         return;
       }
       endSession(s);
@@ -2306,11 +2301,11 @@ export function activate(context: vscode.ExtensionContext) {
       // pythonPath を明示的に設定しているときは、右下の選択は使っていない
       const set = explicitly<string>("pythonPath");
       if (set !== undefined && set.trim() !== "") { return; }
-      void offerPythonReplace("VS Code で選択中の Python 環境が変わりました");
+      void offerPythonReplace(vscode.l10n.t("The Python environment selected in VS Code changed"));
     }),
     vscode.workspace.onDidChangeConfiguration(e => {
       if (e.affectsConfiguration("ipydesk.pythonPath")) {
-        void offerPythonReplace("設定 ipydesk.pythonPath が変わりました");
+        void offerPythonReplace(vscode.l10n.t("The setting ipydesk.pythonPath changed"));
       }
     }),
   );

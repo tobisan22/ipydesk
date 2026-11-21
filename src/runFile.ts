@@ -128,13 +128,13 @@ export function registerRunFile(context: vscode.ExtensionContext): void {
 
   const run = (external: boolean) => async (arg?: unknown, multi?: unknown) => {
     if (process.platform !== "win32") {
-      vscode.window.showWarningMessage("IPyDesk: ファイルの実行は Windows のみ対応です");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Running files is supported on Windows only"));
       return;
     }
     const uris = await targets(arg, multi);
     const files = await filesOnly(uris);
     if (files.length === 0) {
-      vscode.window.showWarningMessage("IPyDesk: 実行するファイルを選んでください");
+      vscode.window.showWarningMessage(vscode.l10n.t("IPyDesk: Select a file to run"));
       return;
     }
     for (const f of files) {
@@ -144,7 +144,7 @@ export function registerRunFile(context: vscode.ExtensionContext): void {
         vscode.window.setStatusBarMessage(`IPyDesk: ▶ ${path.basename(f)}`, 3000);
       } catch (e) {
         vscode.window.showErrorMessage(
-          `IPyDesk: ${path.basename(f)} を実行できませんでした: ${(e as Error).message}`);
+          vscode.l10n.t("IPyDesk: Could not run {0}: {1}", path.basename(f), (e as Error).message));
       }
     }
   };

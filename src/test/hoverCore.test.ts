@@ -43,7 +43,7 @@ test("hoverMarkdown: 表・構造体・文字列", () => {
   }, "main（ローカル）", "command:x");
   assert.match(md, /\*\*a\*\*/);
   assert.match(md, /\| \*\*1\*\* \| 3 \| 4 \| 5 \|/);
-  assert.match(md, /20×3 のうち左上 2×3/);
+  assert.match(md, /Top-left 2×3 of 20×3/);
   assert.match(md, /\]\(command:x\)/);
 
   const df = hoverMarkdown("df", {
@@ -52,12 +52,12 @@ test("hoverMarkdown: 表・構造体・文字列", () => {
   }, undefined, undefined);
   assert.match(df, /c\\_1/);
   assert.match(df, /a\\\|b/);
-  assert.doesNotMatch(df, /のうち左上/);
+  assert.doesNotMatch(df, /Top-left/);
   assert.doesNotMatch(df, /Variable Editor/);
 
   const kids = hoverMarkdown("p", { cls: "P", kids: [{ name: "mass", value: "1.5", size: "", cls: "float" }], more: 3 }, undefined);
   assert.match(kids, /\| mass \| 1.5 \|/);
-  assert.match(kids, /他 3 件/);
+  assert.match(kids, /… 3 more/);
 
   assert.match(hoverMarkdown("s", { cls: "str", text: "a```b" }, undefined), /````text\na```b\n````/);
   assert.match(hoverMarkdown("c.h", { note: "プロパティのため、評価していません" }, undefined), /_プロパティ/);

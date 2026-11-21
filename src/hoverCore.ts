@@ -3,6 +3,7 @@
  *  - exprAt: カーソル位置の名前（a または a.b.c）を取り出す
  *  - hoverMarkdown: Python の答え（op hover）を Markdown にする
  */
+import { l10n } from "./l10nCore";
 
 /** Python の op hover の答え（varview.hover） */
 export interface HoverData {
@@ -104,7 +105,7 @@ export function hoverMarkdown(expr: string, h: HoverData, scope: string | undefi
   if (h.note) {
     out.push(`_${esc(h.note)}_`);
   } else if (h.text !== undefined) {
-    out.push(fence(h.text + (h.textMore ? `\n… 他 ${h.textMore} 文字` : "")));
+    out.push(fence(h.text + (h.textMore ? "\n" + l10n.t("… {0} more characters", h.textMore) : "")));
   } else if (h.block && h.open) {
     const b = h.block;
     const rows = h.rows ?? b.r1, cols = h.cols ?? b.c1;
@@ -124,23 +125,23 @@ export function hoverMarkdown(expr: string, h: HoverData, scope: string | undefi
       }
       out.push(lines.join("\n"));
       const notes: string[] = [];
-      if (rows > b.r1 || moreC) { notes.push(`${rows}×${cols} のうち左上 ${b.r1}×${b.c1}`); }
-      if (h.pages?.length) { notes.push(`3 次元目以降は先頭（[:, :, ${h.pages.map(() => "0").join(", ")}]）`); }
-      if (notes.length) { out.push(`_${notes.join("、")}_`); }
+      if (rows > b.r1 || moreC) { notes.push(l10n.t("Top-left {0}×{1} of {2}×{3}", b.r1, b.c1, rows, cols)); }
+      if (h.pages?.length) { notes.push(l10n.t("First page of dimensions 3 and up ([:, :, {0}])", h.pages.map(() => "0").join(", "))); }
+      if (notes.length) { out.push("_" + (notes.length > 1 ? l10n.t("{0}, {1}", notes[0], notes[1]) : notes[0]) + "_"); }
     } else if (h.value) {
       out.push(esc(h.value));
     }
   } else if (h.kids?.length) {
-    const lines = ["| 名前 | 値 | サイズ | クラス |", "|:--|:--|:--|:--|",
+    const lines = [`| ${l10n.t("Name")} | ${l10n.t("Value")} | ${l10n.t("Size")} | ${l10n.t("Class")} |`, "|:--|:--|:--|:--|",
       ...h.kids.map(k => `| ${esc(k.name)} | ${esc(k.value)} | ${esc(k.size)} | ${esc(k.cls)} |`)];
     out.push(lines.join("\n"));
-    if (h.more) { out.push(`_… 他 ${h.more} 件_`); }
+    if (h.more) { out.push("_" + l10n.t("… {0} more", h.more) + "_"); }
   } else if (h.value !== undefined) {
     out.push(fence(h.value));
   }
 
   const foot: string[] = [];
-  if (h.open && openCmd) { foot.push(`[$(table) Variable Editor で開く](${openCmd})`); }
+  if (h.open && openCmd) { foot.push("[" + l10n.t("$(table) Open in Variable Editor") + "](" + openCmd + ")"); }
   if (scope) { foot.push(esc(scope)); }
   if (foot.length) { out.push(foot.join("  ·  ")); }
   return out.join("\n\n");

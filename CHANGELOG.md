@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- 表示を多言語化しました。VS Code の表示言語に合わせて、英語と日本語が切り替わります（日本語以外の言語では英語）。コマンド名・設定の説明・通知・ステータスバー・クイックピック・ホバー、Workspace / Notes / Variable Editor / Figure タブの表示が対象です。日本語のときはコマンド名も日本語になります（例: `IPyDesk: Run with Breakpoints` → `IPyDesk: ブレークポイント付きで実行`）。
+
 ### Fixed
 
 - `IPyDesk: Run File in Terminal`（F5）で `.bat` などを実行したあと VS Code を再起動すると、起動直後にそのファイルが勝手にもう一度実行される問題を直しました。VS Code のターミナルの復元（`terminal.integrated.enablePersistentSessions`）が、ファイルを実行したときの起動方法のままターミナルを作り直していたためです。実行用のターミナルは復元の対象から外し、再起動後には残らないようにしました。

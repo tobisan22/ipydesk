@@ -260,12 +260,24 @@ export function viewIndexText(nd: number, v: NdView): string {
   return out.join(", ");
 }
 
+/** parseViewIndex のエラーの文（webview にはホスト側で翻訳したものを渡す） */
+export interface ViewIndexMsg { range: string; chars: string; empty: string; count: string; colons: string }
+
 /**
  * 添字の入力（":, 500, :"。前後の式と [ ] は省ける）からビューを作る。受け付けるのは整数と ":" だけ。
  * ":" が 2 つなら前が行・後ろが列、3 つ以上なら先頭が行・残りが展開する列。
  * 読めなければエラーの文を返す
+ * （msg は翻訳済みのエラーの文。{0} などを埋めて返す。無ければ英語）
  */
-export function parseViewIndex(text: string, shape: number[]): NdView | string {
+export function parseViewIndex(text: string, shape: number[], msg?: ViewIndexMsg): NdView | string {
+  const M = msg || {
+    range: "Index {1} on axis {0} is out of range (0–{2})",
+    chars: "Only integers and : are allowed ({0})",
+    empty: "empty",
+    count: "Write {0} indices (one per axis)",
+    colons: "At least 2 : are needed (rows and columns)",
+  };
+  const f = (s: string, ...a: (string | number)[]) => s.replace(/\{(\d+)\}/g, (_, i) => String(a[+i]));
   let t = text.trim();
   const m = /\[(.*)\]\s*$/.exec(t);
   if (m) { t = m[1]; }
@@ -280,14 +292,14 @@ export function parseViewIndex(text: string, shape: number[]): NdView | string {
       if (k >= nd) { continue; }
       let i = parseInt(x, 10);
       if (i < 0) { i += shape[k]; }
-      if (i < 0 || i >= shape[k]) { return "軸 " + k + " の番号 " + x + " は範囲外です（0〜" + (shape[k] - 1) + "）"; }
+      if (i < 0 || i >= shape[k]) { return f(M.range, k, x, shape[k] - 1); }
       fix[k] = i;
       continue;
     }
-    return "整数と : だけ使えます（" + (x || "空") + "）";
+    return f(M.chars, x || M.empty);
   }
-  if (tok.length !== nd) { return "添字は " + nd + " 個（軸の数）書いてください"; }
-  if (colon.length < 2) { return ": は 2 つ以上必要です（行と列）"; }
+  if (tok.length !== nd) { return f(M.count, nd); }
+  if (colon.length < 2) { return M.colons; }
   return { row: colon[0], cols: colon.slice(1), fix };
 }
 
