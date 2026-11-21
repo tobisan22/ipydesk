@@ -100,11 +100,16 @@ function runInTerminal(file: string): void {
   for (const t of vscode.window.terminals) {
     if (t.name === name) { t.dispose(); }
   }
+  // isTransient: VS Code のターミナル永続化（terminal.integrated.enablePersistentSessions）
+  // の対象から外す。ファイルの実行そのものが shellPath / shellArgs なので、外さないと
+  // ウィンドウを閉じて開き直したときに VS Code が同じ起動引数でターミナルを復元し、
+  // 前回実行した .bat / .ps1 などが勝手にもう一度走る。
   const term = vscode.window.createTerminal({
     name,
     cwd: path.dirname(file),
     iconPath: new vscode.ThemeIcon("play"),
     ...terminalOptionsFor(file),
+    isTransient: true,
   });
   term.show(false);
 }
