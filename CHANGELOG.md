@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-11-22
+
 ### Added
 
 - 表示を多言語化しました。VS Code の表示言語に合わせて、英語と日本語が切り替わります（日本語以外の言語では英語）。コマンド名・設定の説明・通知・ステータスバー・クイックピック・ホバー、Workspace / Notes / Variable Editor / Figure タブの表示が対象です。日本語のときはコマンド名も日本語になります（例: `IPyDesk: Run with Breakpoints` → `IPyDesk: ブレークポイント付きで実行`）。
