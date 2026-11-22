@@ -1446,7 +1446,8 @@ export function activate(context: vscode.ExtensionContext) {
    * スクリプト / 行範囲を実行するセッションを選ぶ。
    *  1. アクティブなセッションが空いていればそこ
    *  2. 実行中なら、空いている別のセッション（直近に使ったもの）
-   *  3. どれも実行中なら undefined（= 新しいセッションを起動する）
+   *  3. どれも実行中・停止中なら undefined（dispatch はセッションが 1 つも生きていなければ起動し、
+   *     生きているのに受け付けられなければ通知して止める）
    */
   const pickSession = (): Session | undefined => {
     const a = active();
@@ -1466,11 +1467,28 @@ export function activate(context: vscode.ExtensionContext) {
     const args = cell ? "" : (argsOverride ?? getArgs(scriptPath));
     const a = active();
     const target = forceNew ? undefined : pickSession();
-    if (!forceNew && a && target !== a && isAlive(a)) {
+    if (!forceNew && !target && [...sessions.values()].some(isAlive)) {
+      // 生きているセッションはあるが、どれも実行中か停止中。黙って新しいセッションを作らず、
+      // 通知して止める。新しいセッションで実行するのは、通知のボタンで選んだときだけ
+      const NEWSESS = vscode.l10n.t("Run in New Session");
+      const msg = a && isAlive(a)
+        ? a.stopped
+          ? vscode.l10n.t("IPyDesk: {0} is stopped, so the code was not run. Resume or quit it first, or run it in a new session.", a.name)
+          : vscode.l10n.t("IPyDesk: {0} is busy, so the code was not run. Wait for it to finish, or run it in a new session.", a.name)
+        : vscode.l10n.t("IPyDesk: All sessions are busy or stopped, so the code was not run. Wait for one to become free, or run it in a new session.");
+      // 呼び出し元（F5 など）を通知の応答待ちで止めない
+      void vscode.window.showInformationMessage(msg, NEWSESS).then(async pick => {
+        if (pick === NEWSESS) {
+          await dispatch(scriptPath, cell, true, pm, noBp, args);
+        }
+      });
+      return;
+    }
+    if (!forceNew && a && target && target !== a && isAlive(a)) {
       vscode.window.setStatusBarMessage(
         a.stopped
-          ? vscode.l10n.t("IPyDesk: {0} is stopped, so running in {1}", a.name, target?.name ?? vscode.l10n.t("a new session"))
-          : vscode.l10n.t("IPyDesk: {0} is busy, so running in {1}", a.name, target?.name ?? vscode.l10n.t("a new session")), 4000);
+          ? vscode.l10n.t("IPyDesk: {0} is stopped, so running in {1}", a.name, target.name)
+          : vscode.l10n.t("IPyDesk: {0} is busy, so running in {1}", a.name, target.name), 4000);
     }
     if (!target) {
       await startSession(scriptPath, cell, undefined, pm, noBp, args);
