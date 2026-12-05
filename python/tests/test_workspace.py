@@ -180,3 +180,70 @@ def test_variables_from_the_first_run_stay_visible():
         InteractiveShell.clear_instance()
         IPyDeskApp.clear_instance()
         TerminalIPythonApp.clear_instance()
+
+
+# ---- MATLAB Engine のプロキシ（repr のたびに MATLAB で whos が走る）は不透明に扱う ----
+
+
+def _fake_matlab_engine():
+    """matlab.engine を模した偽クラス。ワークスペース役の __repr__ が呼ばれた回数を記録する"""
+    calls = []
+    marker = "WHOS_TABLE_MARKER"
+
+    class MatlabWorkSpace:
+        def __repr__(self):
+            calls.append(1)
+            return marker
+
+    class MatlabEngine:
+        def __init__(self):
+            self.workspace = MatlabWorkSpace()
+
+    for c in (MatlabWorkSpace, MatlabEngine):
+        c.__module__ = "matlab.engine.matlabengine"
+    return MatlabEngine(), calls, marker
+
+
+def test_matlab_engine_is_not_expanded_and_workspace_repr_is_not_called():
+    eng, calls, marker = _fake_matlab_engine()
+    items = workspace.snapshot({"eng": eng})
+    assert calls == [], "snapshot がワークスペースの __repr__（MATLAB の whos）を呼ばない"
+    (item,) = items
+    assert "kids" not in item, "エンジンは展開しない"
+    assert marker not in json.dumps(items)
+    assert item["value"] == "<MatlabEngine>"
+
+
+def test_matlab_workspace_describe_does_not_call_repr():
+    eng, calls, marker = _fake_matlab_engine()
+    assert workspace.describe(eng.workspace) == ("<MatlabWorkSpace>", "", "MatlabWorkSpace")
+    assert workspace.children(eng.workspace) is None
+    # list の中に入っていても repr しない（SafeRepr 経由の経路。varview の fmt / cell も同じ）
+    value, _, _ = workspace.describe([eng.workspace])
+    assert marker not in value and "<MatlabWorkSpace>" in value
+    assert calls == []
+
+
+def test_is_engine_proxy_only_matches_matlab_engine():
+    def obj(module):
+        return type("X", (), {"__module__": module})()
+
+    assert workspace.is_engine_proxy(obj("matlab.engine"))
+    assert workspace.is_engine_proxy(obj("matlab.engine.futureresult"))
+    assert not workspace.is_engine_proxy(obj("matlab"))
+    assert not workspace.is_engine_proxy(obj("matlab.enginex"))
+    assert not workspace.is_engine_proxy(obj("mlarray"))
+
+
+def test_matlab_data_class_is_still_repr():
+    calls = []
+
+    class double:
+        def __repr__(self):
+            calls.append(1)
+            return "matlab.double([[1.0,2.0]])"
+
+    double.__module__ = "matlab"
+    value, _, cls = workspace.describe(double())
+    assert value == "matlab.double([[1.0,2.0]])" and cls == "double"
+    assert calls == [1]
