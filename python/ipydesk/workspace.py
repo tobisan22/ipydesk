@@ -48,7 +48,20 @@ class SafeRepr(reprlib.Repr):
         short = array_summary(x)
         if short is not None:
             return short
+        if is_engine_proxy(x):  # list の要素などに入っていても repr を呼ばない
+            return f"<{type(x).__name__}>"
         return super().repr_instance(x, level)
+
+
+def is_engine_proxy(x: Any) -> bool:
+    """外部プロセスへのプロキシ（matlab.engine の MatlabEngine / MatlabWorkSpace / FutureResult など）か。
+
+    これらは repr や属性アクセスのたびに外部プロセスへ問い合わせる
+    （MatlabWorkSpace.__repr__ は MATLAB 側で evalc('whos') を実行する）ので、不透明として扱う。
+    matlab.double などのデータクラス（module が "matlab"）は対象外。
+    """
+    mod = type(x).__module__ or ""
+    return mod == "matlab.engine" or mod.startswith("matlab.engine.")
 
 
 def array_summary(x: Any) -> str | None:
@@ -199,7 +212,7 @@ def describe(v: Any) -> tuple[str, str, str]:
     # その他のオブジェクト。__repr__ を自前で持つものだけ呼ぶ（既定の repr はアドレスで役に立たない）
     shape = getattr(v, "shape", None)
     size = "×".join(str(n) for n in shape) if _is_shape(shape) else ""
-    if t.__repr__ is not object.__repr__:
+    if t.__repr__ is not object.__repr__ and not is_engine_proxy(v):
         # reprlib は例外をアドレス表示に化かすので、ここは repr を直接呼ぶ（例外は _safe_describe へ）
         return _clip(repr(v)), size, cls
     return f"<{cls}>", size, cls
@@ -249,6 +262,8 @@ def children(v: Any) -> tuple[list[tuple[str, Any]], int] | None:
             return None
         items = [(f"[{i}]", x) for i, x in enumerate(v[:MAX_KIDS])]
         return items, max(0, len(v) - MAX_KIDS)
+    if is_engine_proxy(v):
+        return None  # MATLAB Engine などのプロキシは属性に触ると外部プロセスへ問い合わせる
     t = type(v)
     if (t.__module__ or "").split(".")[0] in ("numpy", "pandas", "builtins", "matplotlib"):
         return None  # 配列・表・Figure などは中身を属性として並べても読めない
