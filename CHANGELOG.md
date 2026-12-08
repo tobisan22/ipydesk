@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-05
+
+### Fixed
+
+- MATLAB Engine（`matlab.engine`）を使っていると、コマンドを実行するたびに MATLAB 側で `whos` が走り、変数一覧が表示されてしまう問題を直しました。Workspace のスナップショットで、`MatlabEngine`・`MatlabWorkSpace`・`FutureResult` などの `matlab.engine` のプロキシを展開・repr していたためです。これらは中身を問い合わせずに型名だけを表示するようにしました。`matlab.double` などのデータは、これまでどおり値を表示します。
+
 ## [0.2.6] - 2026-11-26
 
 ### Fixed
