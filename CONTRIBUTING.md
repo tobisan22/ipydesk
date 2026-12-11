@@ -26,7 +26,8 @@ ipydesk/
 | TypeScript のビルド | `npm run compile`（`npm run watch` で常時） |
 | 拡張のデバッグ | VS Code で F5（Run Extension） |
 | Python のテスト | `cd python && pip install -e . && pytest` |
-| vsix の作成 | `npm run package`（→ `ipydesk-win32-x64-<version>.vsix`） |
+| vsix の作成 | `npm run package`（→ `ipydesk-win32-x64-<version>.vsix` と `ipydesk-win32-arm64-<version>.vsix`。片方だけなら `npm run package:x64` / `package:arm64`） |
+| Marketplace への公開 | `npx @vscode/vsce publish --target win32-x64 win32-arm64`（同じ中身を両ターゲットで公開） |
 
 ## リリース手順
 
