@@ -25,12 +25,14 @@ def test_profile_runs_once_and_is_kept(tmp_path):
     script = tmp_path / "s.py"
     script.write_text('print("MARK-SCRIPT")\n', encoding="utf-8")
     env = {**os.environ, "IPYTHONDIR": str(ipdir), "IPYDESK_MPL": "none",
-           "PYTHONPATH": str(PKG)}
+           "PYTHONPATH": str(PKG),
+           # 子プロセスの出力を UTF-8 に固定する（既定はロケール依存で、cp932 で読むと落ちる）
+           "PYTHONIOENCODING": "utf-8"}
     env.pop("IPYDESK_SESSION_DIR", None)
     out = subprocess.run(
         [sys.executable, "-m", "ipydesk", str(script)],
         input="print('EXT', sorted(get_ipython().extension_manager.loaded))\nexit\n",
-        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=120,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=tmp_path, timeout=120,
     ).stdout
     assert out.count("MARK-STARTUP") == 1
     assert out.count("MARK-EXEC") == 1
