@@ -44,8 +44,9 @@ jobs:
       - name: wheel の種類（ネイティブ拡張を持つもの）
         run: |
           python -c "import numpy, matplotlib, pandas, tornado; [print(m.__name__, m.__version__, m.__file__) for m in (numpy, matplotlib, pandas)]; print('tornado', tornado.version)"
-          python -m pip download --no-deps --only-binary=:all: -d wheels numpy matplotlib pandas tornado
-          Get-ChildItem wheels | Select-Object -ExpandProperty Name
+          # リポジトリの外に落とす（中に置くと vsix に同梱されてしまう）
+          python -m pip download --no-deps --only-binary=:all: -d "$env:RUNNER_TEMP/wheels" numpy matplotlib pandas tornado
+          Get-ChildItem "$env:RUNNER_TEMP/wheels" | Select-Object -ExpandProperty Name
 
       - name: 図のウィンドウ表示用バックエンド（情報のみ）
         continue-on-error: true
