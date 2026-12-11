@@ -54,13 +54,10 @@ jobs:
           python -m pip install --only-binary=:all: PySide6
           python -c "import PySide6; print('PySide6', PySide6.__version__)"
 
-      # test_profile は ipydesk を標準出力がパイプの子プロセスとして起動する。
-      # デバッガ（prompt_toolkit）が Windows コンソールを要求するため、コンソールの無い
-      # 環境ではアーキテクチャに関係なく失敗する。実機（VS Code のターミナル）では起きない。
       - name: Python テスト
         env:
           PYTHONPATH: ${{ github.workspace }}/python
-        run: python -m pytest python/tests -v -p no:cacheprovider -k "not test_profile_runs_once_and_is_kept"
+        run: python -m pytest python/tests -v -p no:cacheprovider
 
       - uses: actions/setup-node@v4
         with:
