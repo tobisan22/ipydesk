@@ -20,7 +20,7 @@ run, look at the variables, then re-run only the part you are working on.
 - **Figures in VS Code tabs** — `plt.show()` never blocks; copy a figure as an image with Ctrl+C
 - **Workspace view and Variable Editor** — open arrays and DataFrames as a table, and plot the selected range with one click
 
-Requirements: **Windows only**, Python 3.9 or later. The rest of this page is written in Japanese.
+Requirements: **Windows only** (x64 / ARM64), Python 3.9 or later. The rest of this page is written in Japanese.
 
 ## 概要
 
@@ -38,7 +38,7 @@ MATLAB のように「実行 → 変数を確認 → 一部だけ実行し直す
 
 **必要なもの**
 
-- **Windows**（macOS / Linux では動きません）
+- **Windows**（x64 / ARM64。macOS / Linux では動きません）
 - **Python 3.9 以上**
 - `ipython` `ipdb` `matplotlib` `tornado` — 足りなければ、初回の F5 で［インストール］を選ぶだけで入ります
 
