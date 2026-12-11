@@ -43,7 +43,7 @@ jobs:
 
       - name: wheel の種類（ネイティブ拡張を持つもの）
         run: |
-          python -c "import numpy, matplotlib, pandas, tornado; [print(m.__name__, m.__version__, m.__file__) for m in (numpy, matplotlib, pandas, tornado)]"
+          python -c "import numpy, matplotlib, pandas, tornado; [print(m.__name__, m.__version__, m.__file__) for m in (numpy, matplotlib, pandas)]; print('tornado', tornado.version)"
           python -m pip download --no-deps --only-binary=:all: -d wheels numpy matplotlib pandas tornado
           Get-ChildItem wheels | Select-Object -ExpandProperty Name
 
@@ -60,7 +60,7 @@ jobs:
       - name: Python テスト
         env:
           PYTHONPATH: ${{ github.workspace }}/python
-        run: python -m pytest python/tests -v -p no:cacheprovider --deselect python/tests/test_profile.py::test_profile_runs_once_and_is_kept
+        run: python -m pytest python/tests -v -p no:cacheprovider -k "not test_profile_runs_once_and_is_kept"
 
       - uses: actions/setup-node@v4
         with:
