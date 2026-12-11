@@ -10,7 +10,14 @@
   "license": "MIT",
   "icon": "media/icon.png",
   "engines": { "vscode": "^1.85.0" },
-  "categories": ["Debuggers", "Visualization"],
+  "categories": ["Debuggers", "Visualization", "Data Science"],
+  "keywords": [
+    "python", "matlab", "ipython", "ipdb", "matplotlib",
+    "variable explorer", "workspace", "variable editor", "data viewer",
+    "numpy", "pandas", "dataframe", "plot", "figure",
+    "debugger", "breakpoint", "cell", "scientific computing", "engineering", "repl",
+    "MATLAB風", "変数エクスプローラー"
+  ],
   "activationEvents": ["onLanguage:python"],
   "main": "./out/extension.js",
   "l10n": "./l10n",
@@ -268,7 +275,9 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "package": "npx @vscode/vsce package --target win32-x64",
+    "package": "npm run package:x64 && npm run package:arm64",
+    "package:x64": "npx @vscode/vsce package --target win32-x64",
+    "package:arm64": "npx @vscode/vsce package --target win32-arm64",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test:unit": "tsc -p ./ && tsc --module node16 --target es2022 --strict --types node --outDir out --rootDir src src/test/argList.test.ts src/test/sizeAxis.test.ts src/test/varCode.test.ts src/test/pyEnvCore.test.ts src/test/hoverCore.test.ts && node --test out/test/argList.test.js out/test/sizeAxis.test.js out/test/varCode.test.js out/test/pyEnvCore.test.js out/test/hoverCore.test.js"

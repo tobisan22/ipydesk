@@ -1,0 +1,81 @@
+# Windows on ARM（win32-arm64）での動作検証。比較のため x64 でも同じ手順を回す。
+name: windows-arm64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "ci/**"]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-11-arm, arch: arm64, target: win32-arm64 }
+          - { os: windows-latest, arch: x64,   target: win32-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          architecture: ${{ matrix.arch }}
+
+      - name: Python のアーキテクチャを確認
+        run: python -c "import platform, sys; print(sys.version); print('machine =', platform.machine())"
+
+      # 初回 F5 の［インストール］と同じパッケージを、ユーザーと同じく素の pip で入れる。
+      # ARM64 で wheel が無いとソースビルドになり、ここで失敗する。
+      - name: 依存パッケージ（ipydesk が要求するもの）
+        run: python -m pip install ipython ipdb matplotlib tornado
+
+      - name: テスト用パッケージ
+        run: python -m pip install pytest numpy pandas
+
+      - name: 入ったパッケージ
+        run: python -m pip list
+
+      - name: wheel の種類（ネイティブ拡張を持つもの）
+        run: |
+          python -c "import numpy, matplotlib, pandas, tornado; [print(m.__name__, m.__version__, m.__file__) for m in (numpy, matplotlib, pandas)]; print('tornado', tornado.version)"
+          # リポジトリの外に落とす（中に置くと vsix に同梱されてしまう）
+          python -m pip download --no-deps --only-binary=:all: -d "$env:RUNNER_TEMP/wheels" numpy matplotlib pandas tornado
+          Get-ChildItem "$env:RUNNER_TEMP/wheels" | Select-Object -ExpandProperty Name
+
+      - name: 図のウィンドウ表示用バックエンド（情報のみ）
+        continue-on-error: true
+        run: |
+          python -c "import tkinter; print('tkinter', tkinter.TkVersion)"
+          python -m pip install --only-binary=:all: PySide6
+          python -c "import PySide6; print('PySide6', PySide6.__version__)"
+
+      - name: Python テスト
+        env:
+          PYTHONPATH: ${{ github.workspace }}/python
+        run: python -m pytest python/tests -v -p no:cacheprovider
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Node のアーキテクチャを確認
+        run: node -p "process.platform + ' ' + process.arch"
+
+      - name: TypeScript ユニットテスト
+        run: |
+          npm ci
+          npm run test:unit
+
+      - name: vsix の作成
+        run: npx --yes @vscode/vsce package --target ${{ matrix.target }} -o ipydesk-${{ matrix.target }}.vsix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipydesk-${{ matrix.target }}
+          path: ipydesk-${{ matrix.target }}.vsix
