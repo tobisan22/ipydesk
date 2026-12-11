@@ -12,6 +12,18 @@ from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1]
 
+# 子プロセスの ipydesk は、デバッガ（IPython の TerminalPdb）が prompt_toolkit の画面を作る。
+# 標準出力がパイプだと Windows ではコンソール画面が無く NoConsoleScreenBufferError で落ちるので、
+# 出力だけダミーに差し替えてから `python -m ipydesk` と同じ入口を動かす。
+# 入力は差し替えない（このテストは標準入力から IPython に行を送る）。
+RUN_IPYDESK = (
+    "import runpy\n"
+    "from prompt_toolkit.application import create_app_session\n"
+    "from prompt_toolkit.output import DummyOutput\n"
+    "with create_app_session(output=DummyOutput()):\n"
+    "    runpy.run_module('ipydesk', run_name='__main__', alter_sys=True)\n"
+)
+
 
 def test_profile_runs_once_and_is_kept(tmp_path):
     ipdir = tmp_path / "ipython"
@@ -30,7 +42,7 @@ def test_profile_runs_once_and_is_kept(tmp_path):
            "PYTHONIOENCODING": "utf-8"}
     env.pop("IPYDESK_SESSION_DIR", None)
     out = subprocess.run(
-        [sys.executable, "-m", "ipydesk", str(script)],
+        [sys.executable, "-c", RUN_IPYDESK, str(script)],
         input="print('EXT', sorted(get_ipython().extension_manager.loaded))\nexit\n",
         capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, cwd=tmp_path, timeout=120,
     ).stdout
