@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-11
+
+### Added
+
+- Windows on ARM（ARM64）に対応しました。Marketplace では `win32-x64` と `win32-arm64` の両方で公開します。拡張・同梱の Python パッケージともにネイティブコードを含まないため、機能は x64 版と同じです。ARM64 版の Python（3.13）で、`ipython` `ipdb` `matplotlib` `tornado` が ARM64 用の wheel で入り、テストがすべて通ることを確認しています。
+
 ## [0.2.7] - 2026-12-05
 
 ### Fixed
