@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Python 拡張（ms-python.python）が入った環境でセッションを起動すると、仮想環境を有効化するコマンド（`Activate.ps1` など）が IPython に入力され、`SyntaxError` が表示される問題を直しました。IPyDesk のターミナルを、Python 拡張の自動アクティベートの対象から外しています。通常のターミナルの自動アクティベートには影響しません。
+
 ## [0.2.8] - 2026-12-11
 
 ### Added

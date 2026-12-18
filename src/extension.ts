@@ -1409,7 +1409,8 @@ export function activate(context: vscode.ExtensionContext) {
     // シェルを挟まず Python 自身をターミナルのプロセスにする。
     //  - 診断した処理系（probe.exe）と実際に動く処理系が必ず一致する
     //  - パスに空白があってもクォート（PowerShell の & 演算子）を気にしなくてよい
-    //  - PowerShell プロファイルや conda の自動アクティベートが割り込まない
+    //  - PowerShell プロファイルや、そこに書かれた conda の初期化が割り込まない
+    //    （Python 拡張が sendText で送る有効化コマンドは別。下の hideFromUser で防ぐ）
     // ターミナルへの sendText は pty 経由で IPython / ipdb の標準入力に届くので、
     // 停止中のコマンド送信や %ipydesk での再実行はこれまで通り動く。
     const args = [
@@ -1423,12 +1424,16 @@ export function activate(context: vscode.ExtensionContext) {
     // isTransient: VS Code のターミナル永続化（terminal.integrated.enablePersistentSessions）
     // の対象から外す。外さないと、ウィンドウを閉じて開き直したときに VS Code が
     // 同じ shellPath / shellArgs でターミナルを復元し、前回のスクリプトが勝手に走る。
+    // hideFromUser: Python 拡張（と Python Environments 拡張）の自動アクティベートの対象から外す。
+    // 外さないと、ターミナルが開いた直後に Activate.ps1 などの有効化コマンドが sendText で送られ、
+    // IPython の入力になって SyntaxError が出る。下の show() で通常のターミナルとして表示される。
     const name = sid === 1 ? "IPyDesk" : `IPyDesk ${sid}`;
     const terminal = vscode.window.createTerminal({
       // 引数は、シェルを挟まない起動ではコマンドラインの組み直しで壊れうるので、環境変数で生のまま渡す
       name, shellPath: probe.exe, shellArgs: args,
       env: scriptPath && scriptArgs ? { ...env, IPYDESK_ARGS: scriptArgs } : env,
       isTransient: true,
+      hideFromUser: true,
     });
     const s: Session = {
       id: sid, name, dir: sdir, terminal, figures: new Map(), histCut: new Map(), figIds: new Map(), figTouch: new Map(), closedIds: new Set(), ws: null,
