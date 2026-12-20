@@ -4,7 +4,7 @@ All notable changes to the "ipydesk" extension will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.2.9] - 2026-12-20
 
 ### Fixed
 
