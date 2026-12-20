@@ -4,7 +4,11 @@ All notable changes to the "ipydesk" extension will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.2.9] - 2026-12-20
+
+### Fixed
+
+- Python 拡張（ms-python.python）が入った環境でセッションを起動すると、仮想環境を有効化するコマンド（`Activate.ps1` など）が IPython に入力され、`SyntaxError` が表示される問題を直しました。IPyDesk のターミナルを、Python 拡張の自動アクティベートの対象から外しています。通常のターミナルの自動アクティベートには影響しません。
 
 ## [0.2.8] - 2026-12-11
 
